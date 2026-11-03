@@ -1,6 +1,7 @@
 {
-  "name": "agentic-docs",
+  "name": "@atomicmail/agentic-docs",
   "version": "1.0.0",
+  "private": true,
   "description": "VitePress documentation for Atomic Mail Agentic ",
   "homepage": "https://github.com/Atomic-Mail/atomic-mail-agentic#readme",
   "bugs": {

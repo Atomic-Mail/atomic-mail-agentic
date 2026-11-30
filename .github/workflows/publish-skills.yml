@@ -273,10 +273,22 @@ jobs:
             exit 0
           fi
 
-          gh pr create \
+          # The org may forbid GitHub Actions from opening PRs. The branch is
+          # already pushed, so don't fail the release: warn with a link to
+          # open the PR by hand.
+          if ! gh pr create \
             --base main \
             --head "$BRANCH" \
             --title "chore(skill): publish atomicmail skill v${VERSION}" \
             --body "Syncs \`integrations/skill/atomicmail\` (the in-repo Hermes tap) to the artifact built for release v${VERSION}.
 
-          Opened automatically by \`.github/workflows/publish-skills.yml\`, which cannot push to \`main\` directly under the branch-protection ruleset. Merging this is what makes \`hermes skills install Atomic-Mail/atomic-mail-agentic/integrations/skill/atomicmail\` serve v${VERSION}."
+          Opened automatically by \`.github/workflows/publish-skills.yml\`, which cannot push to \`main\` directly under the branch-protection ruleset. Merging this is what makes \`hermes skills install Atomic-Mail/atomic-mail-agentic/integrations/skill/atomicmail\` serve v${VERSION}."; then
+            URL="https://github.com/${GITHUB_REPOSITORY}/compare/main...${BRANCH}?expand=1"
+            echo "::warning title=Open the skill tap PR by hand::Actions could not open the PR for ${BRANCH}. Open it here: ${URL}"
+            {
+              echo "### Skill tap PR not opened"
+              echo ""
+              echo "GitHub Actions may not open pull requests in this organization."
+              echo "Branch \`${BRANCH}\` is pushed. Open the PR to \`main\` by hand: ${URL}"
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi

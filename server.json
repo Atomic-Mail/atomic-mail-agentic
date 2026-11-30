@@ -2,13 +2,35 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.Atomic-Mail/mcp",
   "title": "Atomic Mail",
-  "description": "Programmable email inbox for AI agents — JMAP, PoW auth, stdio MCP server.",
+  "description": "Email inboxes for AI agents: read, search, send, reply, calendar invites. Hosted MCP with OAuth.",
   "version": "0.3.27",
   "repository": {
     "url": "https://github.com/Atomic-Mail/atomic-mail-agentic",
     "source": "github"
   },
   "websiteUrl": "https://atomicmail.ai",
+  "icons": [
+    {
+      "src": "https://docs.atomicmail.ai/brand/mark-outline.svg",
+      "mimeType": "image/svg+xml",
+      "sizes": [
+        "any"
+      ]
+    },
+    {
+      "src": "https://docs.atomicmail.ai/apple-touch-icon.png",
+      "mimeType": "image/png",
+      "sizes": [
+        "180x180"
+      ]
+    }
+  ],
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://mcp.atomicmail.ai/mcp"
+    }
+  ],
   "packages": [
     {
       "registryType": "npm",
@@ -49,12 +71,6 @@
           "isSecret": false
         }
       ]
-    }
-  ],
-  "remotes": [
-    {
-      "type": "streamable-http",
-      "url": "https://mcp.atomicmail.ai/mcp"
     }
   ]
 }

@@ -3,6 +3,17 @@
 Notable changes to Atomic Mail Agentic. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.3.36] - 2026-11-30
+
+### Added
+
+- **Vercel AI SDK tools.** New npm package `@atomicmail/ai-sdk` gives an
+  [AI SDK](https://ai-sdk.dev) agent an email inbox: `readInbox`,
+  `searchMessages`, `readMessage`, `sendEmail` and `replyToMessage`, through the
+  hosted MCP server with one API key and nothing to run locally. Take the key
+  of an inbox from the [dashboard](https://dashboard.atomicmail.ai). Guide:
+  https://docs.atomicmail.ai/ai-sdk
+
 ## [0.3.35] - 2026-11-30
 
 ### Added

@@ -3,6 +3,24 @@
 Notable changes to Atomic Mail Agentic. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.3.35] - 2026-11-30
+
+### Added
+
+- **Agent Plugins manifest.** `integrations/agent-plugin` connects any agent
+  that supports the [Agent Plugins](https://agent-plugins.org) format to the
+  hosted MCP server. Sign in with OAuth in the browser on first use.
+
+### Changed
+
+- **Help.** The `troubleshooting` topic is grouped into setup, requests and
+  limits, and explains what to do on `tooManyRecipients`, HTTP 429, HTTP 413
+  and a full mailbox (details: https://docs.atomicmail.ai/limits). The
+  `installation` topic shows the required `--watch` value for `register`, and
+  the calendar topic is now called "Calendar".
+- **MCP Registry listing.** The entry now leads with the hosted server and
+  shows the Atomic Mail icon.
+
 ## [0.3.34] - 2026-11-17
 
 ### Added

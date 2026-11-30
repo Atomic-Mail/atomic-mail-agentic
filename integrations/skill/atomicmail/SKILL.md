@@ -1,7 +1,7 @@
 ---
 name: atomicmail
 description: Read and write email through the Atomic Mail from an AI agent. Handles proof-of-work authentication and JMAP so the agent thinks in JMAP method calls. Use when the user asks to register an email inbox, list mailboxes, fetch or send email, or schedule meetings by email (calendar invitations).
-version: 0.3.35
+version: 0.3.36
 author: Atomic Mail
 license: MIT
 platforms: [macos, linux, windows]

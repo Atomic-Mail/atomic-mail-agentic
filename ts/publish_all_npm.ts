@@ -63,13 +63,26 @@ if (dirs.length === 0) {
 
 let published = 0;
 let skipped = 0;
+const failed: string[] = [];
 
+// One package failing (for example a first publish the token may not cover)
+// must not stop the others: publish every package, then fail at the end.
 for (const dir of dirs) {
-  const result = await publishPackage(dir);
-  if (result === "published") published++;
-  else skipped++;
+  try {
+    const result = await publishPackage(dir);
+    if (result === "published") published++;
+    else skipped++;
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    console.error(message);
+    failed.push(dir);
+  }
 }
 
 console.log(
-  `Done: ${published} published, ${skipped} skipped (${dirs.length} total).`,
+  `Done: ${published} published, ${skipped} skipped, ${failed.length} failed (${dirs.length} total).`,
 );
+if (failed.length > 0) {
+  console.error(`Failed: ${failed.join(", ")}`);
+  Deno.exit(1);
+}

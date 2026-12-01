@@ -1,0 +1,17 @@
+{
+  "name": "atomic-mail",
+  "description": "Atomic Mail for Claude: email inboxes Claude can read, search, send from and reply through.",
+  "owner": {
+    "name": "AtomicMail Systems OÜ",
+    "email": "support@atomicmail.ai",
+    "url": "https://atomicmail.ai"
+  },
+  "plugins": [
+    {
+      "name": "atomic-mail-agentic",
+      "source": "./integrations/claude-plugin",
+      "description": "Give Claude your Atomic Mail inboxes: read, search, send and reply to email, and send or answer meeting invitations.",
+      "homepage": "https://docs.atomicmail.ai/mcp-remote"
+    }
+  ]
+}

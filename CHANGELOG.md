@@ -3,6 +3,31 @@
 Notable changes to Atomic Mail Agentic. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.3.37] - Unreleased
+
+### Changed
+
+- **n8n node: the API key is no longer in the output.** **Register** and
+  **Ensure Registered** return `inbox` and `accountId`, and the other
+  operations no longer pass `apiKey` along. The key stays in workflow static
+  data, so Atomic Mail nodes in the same workflow keep working with the
+  **API Key** field left empty. If a workflow reads `{{ $json.apiKey }}` from an
+  Atomic Mail node (in an HTTP Request node, in another workflow, or on a node
+  with a different **Account namespace**), put the key in an
+  **Atomic Mail API** credential and select it on the node instead. You can
+  copy the key of an existing inbox from a saved earlier **Register**
+  execution.
+- **n8n node: Register in a manual test run.** n8n saves workflow static data
+  only when an active workflow is started by its trigger, so **Register** now
+  stops with an explanation instead of creating an inbox whose key would be
+  lost. Activate the workflow, or create the inbox in the
+  [dashboard](https://dashboard.atomicmail.ai) and connect its key with an
+  **Atomic Mail API** credential.
+- **n8n package.** The bundled core (`vendor/agentic-core`) is now in the
+  repository with its source location and rebuild command in the package
+  README, the package no longer ships `tsconfig.tsbuildinfo`, and the version
+  in the repository is the published one.
+
 ## [0.3.36] - 2026-11-30
 
 ### Added

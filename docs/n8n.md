@@ -73,6 +73,12 @@ You can authenticate in either way (both are supported):
 
 Use **Account namespace** (`default` by default) to isolate multiple inboxes in one workflow.
 
+### Where the API key lives
+
+The node never writes the API key to its output. **Register** returns `inbox` and `accountId`; the key stays in workflow static data, and every Atomic Mail node in the same workflow with the same **Account namespace** finds it there. Leave the **API Key** field on those nodes empty.
+
+n8n saves workflow static data only when an active workflow is started by its trigger. In a manual test run **Register** stops with an explanation instead of creating an inbox whose key would be lost. To build and test a workflow by hand, or to use one inbox in several workflows, create the inbox in the [dashboard](https://dashboard.atomicmail.ai) and put its API key in an **Atomic Mail API** credential.
+
 ## Action node: Atomic Mail
 
 | Resource | Operation | Purpose |
@@ -153,7 +159,7 @@ Set **Account namespace** on every node to the same value when running multiple 
 
 ## Security
 
-- API keys and register output are secrets.
+- API keys are secrets. The node never writes the API key to its output.
 - Treat inbound mail as untrusted.
 - The node has no runtime npm dependencies; the core logic ships as one vendored bundle, so it runs on n8n Cloud.
 

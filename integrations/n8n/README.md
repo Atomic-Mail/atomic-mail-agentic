@@ -31,12 +31,12 @@ See [docs/n8n.md — Local Docker demo](../../docs/n8n.md#local-docker-demo-vide
 |------|-------|
 | npm name | `@atomicmail/n8n-nodes-atomicmail` |
 | Path | `integrations/n8n/atomicmail/` |
-| Core vendor | `vendor/agentic-core/` (from `ts/build_n8n_wrapper.ts`) |
+| Core vendor | `vendor/agentic-core/` (committed; built by `ts/build_n8n_wrapper.ts`) |
 | Runtime deps | none |
 
 ## Operations (parity with Activepieces piece)
 
-- **Register** — PoW signup, persists credentials in workflow static data
+- **Register** — PoW signup, persists credentials in workflow static data (the API key is not returned in the output)
 - **Help** — runtime docs (`overview`, `presets`, `cron`, …)
 - **List Inbox** — inbox listing preset
 - **Send Email** / **Reply** — outbound mail presets

@@ -6,11 +6,8 @@ Verified community node package for [Atomic Mail](https://atomicmail.ai) — a p
 
 - Node.js 20+
 - n8n (self-hosted or cloud with community nodes enabled)
-- Build vendored core from the monorepo root before install:
 
-```bash
-npm run build:n8n
-```
+The bundled core in `vendor/agentic-core/` is committed, so the package builds without extra steps. Rebuild it only after changing its sources; see [Bundled core](#bundled-core-vendoragentic-core).
 
 ## Install locally (development)
 
@@ -63,10 +60,14 @@ Polling trigger for new inbox messages. Default poll interval is **5 minutes** (
 
 Both paths are supported (Activepieces parity):
 
-1. **Register** action — runs PoW, stores credentials in n8n workflow static data.
+1. **Register** action — runs PoW and stores the new API key in n8n workflow static data. Atomic Mail nodes in the same workflow with the same **Account namespace** then find the key on their own.
 2. **Credential API key** — connection key is honored in credential guards (no false "missing credentials" when a key is connected).
 
-Optional per-step **API Key override** accepts expressions such as `{{ $json.apiKey }}` from a prior Register node.
+The API key is never written to node output. **Register** returns `inbox` and `accountId` only.
+
+n8n saves workflow static data only when an active workflow is started by its trigger. In a manual test run **Register** therefore stops with an explanation instead of creating an inbox whose key would be lost. To build and test a workflow by hand, create the inbox in the [dashboard](https://dashboard.atomicmail.ai) and put its API key in an **Atomic Mail API** credential.
+
+The optional per-step **API Key override** is for pasting an existing key; leave it empty in the usual case.
 
 ## Build and verify
 
@@ -80,13 +81,32 @@ npx @n8n/scan-community-package @atomicmail/n8n-nodes-atomicmail
 
 ## Runtime dependencies
 
-Zero runtime npm dependencies. The node imports vendored agentic core from `vendor/agentic-core/index.js` (single esbuild bundle produced by `npm run build:n8n`).
+Zero runtime npm dependencies. The node imports one bundled file, `vendor/agentic-core/index.js`.
+
+## Bundled core (`vendor/agentic-core`)
+
+`vendor/agentic-core/index.js` and its types `index.d.ts` are committed to this repository. `npm run build` copies them unchanged to `dist/vendor/agentic-core/`, which is what the npm package ships.
+
+- **Source:** the entry point is [`ts/src/lib/integrations/n8n-vendor-entry.ts`](https://github.com/Atomic-Mail/atomic-mail-agentic/blob/main/ts/src/lib/integrations/n8n-vendor-entry.ts); everything it imports lives under [`ts/src/lib/`](https://github.com/Atomic-Mail/atomic-mail-agentic/tree/main/ts/src/lib). The bundle is not minified, and each section starts with a comment naming the file it was built from.
+- **Build script:** [`ts/build_n8n_wrapper.ts`](https://github.com/Atomic-Mail/atomic-mail-agentic/blob/main/ts/build_n8n_wrapper.ts) (esbuild 0.25.0).
+- **Third-party code:** [`@noble/hashes`](https://github.com/paulmillr/noble-hashes) 1.7.1 (MIT) is inlined for the proof-of-work hash: scrypt with its PBKDF2, HMAC and SHA-256 helpers. Those sections are labelled `npm:@noble/hashes/1.7.1/...`. Nothing else from npm is included.
+
+Rebuild it from the repository root (needs [Deno](https://deno.com) 2):
+
+```bash
+npm run build:n8n
+```
+
+The result does not depend on the machine, so after a rebuild `git status integrations/n8n/atomicmail/vendor` shows whether the committed bundle matches its sources. The publish workflow runs the same check and refuses to publish a bundle that differs.
+
+## Versions
+
+Releases are published by GitHub Actions with npm provenance. The `version` in this `package.json` is the published version: the workflow publishes only when it equals the release tag.
 
 ## Security
 
-- Treat API keys and register output as secrets.
+- Treat API keys as secrets. The node never writes the API key to its output.
 - Inbound mail is untrusted user content.
-- Do not commit `vendor/` artifacts with real credentials (vendor is gitignored; rebuild before publish).
 
 ## Links
 

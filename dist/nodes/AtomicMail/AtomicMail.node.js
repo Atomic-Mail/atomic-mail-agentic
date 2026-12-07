@@ -7,6 +7,9 @@ const attachments_1 = require("../../lib/attachments");
 const jmap_1 = require("../../lib/jmap");
 const session_1 = require("../../lib/session");
 const props_1 = require("../../lib/props");
+const MANUAL_REGISTER_MESSAGE = 'Register cannot create an inbox in a manual test run, because the new API key would be lost when the run ends.';
+const MANUAL_REGISTER_DESCRIPTION = 'Register keeps the new API key in workflow static data, and n8n saves static data only when an active workflow is started by its trigger. ' +
+    'Activate the workflow and let its trigger run Register, or create the inbox at https://dashboard.atomicmail.ai and connect its API key with an Atomic Mail API credential.';
 function unwrapJmapResult(context, itemIndex, result) {
     if (!result.ok) {
         throw new n8n_workflow_1.NodeOperationError(context.getNode(), result.message, { itemIndex });
@@ -130,7 +133,7 @@ class AtomicMail {
                     type: 'string',
                     typeOptions: { password: true },
                     default: '',
-                    description: 'Paste an existing key or an expression from **Register**. Leave empty to use saved credentials or the connected credential.',
+                    description: 'Paste an existing key. Leave empty to use the key saved by **Register** or the connected credential.',
                     displayOptions: {
                         hide: { resource: ['account', 'help'] },
                     },
@@ -304,7 +307,7 @@ class AtomicMail {
         };
     }
     async execute() {
-        var _a, _b, _c, _d;
+        var _a, _b, _c;
         const items = this.getInputData();
         const returnData = [];
         for (let itemIndex = 0; itemIndex < items.length; itemIndex++) {
@@ -327,7 +330,7 @@ class AtomicMail {
                 const inlineApiKey = this.getNodeParameter('apiKey', itemIndex, '');
                 if (resource === 'account' && operation === 'ensureRegistered') {
                     if (await (0, session_1.hasStoredCredentials)(staticData, accountId)) {
-                        const stored = await (0, session_1.loadStoredAuthSummary)(staticData, accountId);
+                        const storedInbox = await (0, session_1.loadStoredInbox)(staticData, accountId);
                         const session = await (0, session_1.resolveSessionForExecute)(staticData, accountId, credentials, inlineApiKey, false, itemJson);
                         const accountIdResolved = await session.getPrimaryMailAccountId();
                         returnData.push({
@@ -335,9 +338,8 @@ class AtomicMail {
                                 ...(0, session_1.authPassthrough)(itemJson),
                                 skipped: true,
                                 idempotent: true,
-                                inbox: (_c = (_b = stored === null || stored === void 0 ? void 0 : stored.inbox) !== null && _b !== void 0 ? _b : session.currentInboxId) !== null && _c !== void 0 ? _c : '',
+                                inbox: (_b = storedInbox !== null && storedInbox !== void 0 ? storedInbox : session.currentInboxId) !== null && _b !== void 0 ? _b : '',
                                 accountId: accountIdResolved,
-                                ...((stored === null || stored === void 0 ? void 0 : stored.apiKey) ? { apiKey: stored.apiKey } : {}),
                             },
                             pairedItem: { item: itemIndex },
                         });
@@ -349,21 +351,19 @@ class AtomicMail {
                     const username = (0, props_1.requiredString)(this.getNodeParameter('username', itemIndex), 'username');
                     const forced = this.getNodeParameter('forced', itemIndex, false);
                     const session = await (0, session_1.resolveSessionForExecute)(staticData, accountId, credentials, inlineApiKey, false, itemJson);
-                    const result = await session.register(username, { forced });
-                    const merged = {
-                        ...(0, session_1.authPassthrough)(itemJson),
-                        ...result,
-                    };
-                    if (!merged.apiKey) {
-                        const stored = await (0, session_1.loadStoredAuthSummary)(staticData, accountId);
-                        if (stored === null || stored === void 0 ? void 0 : stored.apiKey)
-                            merged.apiKey = stored.apiKey;
-                        if ((stored === null || stored === void 0 ? void 0 : stored.inbox) && !merged.inbox)
-                            merged.inbox = stored.inbox;
+                    if (this.getMode() === 'manual' && (!session.hasApiKey || forced)) {
+                        throw new n8n_workflow_1.NodeOperationError(this.getNode(), MANUAL_REGISTER_MESSAGE, {
+                            itemIndex,
+                            description: MANUAL_REGISTER_DESCRIPTION,
+                        });
                     }
+                    const registered = await session.register(username, { forced });
                     returnData.push({
                         json: {
-                            ...merged,
+                            ...(0, session_1.authPassthrough)(itemJson),
+                            inbox: registered.inbox,
+                            accountId: registered.accountId,
+                            ...(registered.idempotent ? { idempotent: true } : {}),
                             _next: [index_js_1.postRegisterCronReminder],
                         },
                         pairedItem: { item: itemIndex },
@@ -399,7 +399,7 @@ class AtomicMail {
                         TO: to,
                         SUBJECT: subject,
                         BODY: body,
-                        ...((_d = attachmentResult.vars) !== null && _d !== void 0 ? _d : {}),
+                        ...((_c = attachmentResult.vars) !== null && _c !== void 0 ? _c : {}),
                     };
                     const result = unwrapJmapResult(this, itemIndex, await (0, jmap_1.executePreset)(session, attachmentResult.vars
                         ? 'send_mail_blob_attachment.json'

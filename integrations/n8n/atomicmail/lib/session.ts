@@ -10,14 +10,15 @@ import {
 
 import { isHttpUrl, optionalTrimmedString } from './props';
 
-/** Auth fields forwarded through multi-step workflows (Register → List → Send). */
+/**
+ * Non-secret fields forwarded through multi-step workflows (Register → List → Send).
+ * The API key is never copied into output items.
+ */
 export function authPassthrough(itemJson: IDataObject | undefined): IDataObject {
 	if (!itemJson) return {};
 	const out: IDataObject = {};
-	const apiKey = optionalTrimmedString(itemJson.apiKey);
 	const inbox = optionalTrimmedString(itemJson.inbox);
 	const accountId = optionalTrimmedString(itemJson.accountId);
-	if (apiKey) out.apiKey = apiKey;
 	if (inbox) out.inbox = inbox;
 	if (accountId) out.accountId = accountId;
 	return out;
@@ -36,16 +37,14 @@ export async function hasStoredCredentials(
 	return Boolean(loaded.credentials?.apiKey);
 }
 
-export async function loadStoredAuthSummary(
+/** Inbox address saved by **Register** for this account namespace, if any. */
+export async function loadStoredInbox(
 	staticData: IDataObject,
 	accountId: string,
-): Promise<{ apiKey: string; inbox: string } | undefined> {
+): Promise<string | undefined> {
 	const store = createN8nCredentialStore(n8nStaticDataBackend(staticData), accountId);
 	const loaded = await store.load();
-	const apiKey = optionalTrimmedString(loaded.credentials?.apiKey);
-	const inbox = optionalTrimmedString(loaded.credentials?.inboxId);
-	if (!apiKey || !inbox) return undefined;
-	return { apiKey, inbox };
+	return optionalTrimmedString(loaded.credentials?.inboxId);
 }
 
 export interface AtomicMailCredentialFields {

@@ -8,9 +8,36 @@ The community node `@atomicmail/n8n-nodes-atomicmail` gives an n8n workflow its 
 
 ## Auth model
 
-The n8n node uses the **proof-of-work** path — the workflow owns its inbox, no human sign-in, no OAuth. Either run the **Register** action once (PoW signup, credentials stored in workflow-global static data) or paste an existing API key into an **Atomic Mail API** credential. Details in [Credentials](#credentials) below; the underlying HTTP chain is [REST authentication](/rest-auth).
+Each node has an **Authentication** setting:
 
-If you would rather a **person** own the mailbox and authorize n8n against it, use n8n's generic HTTP Request node with an OAuth 2.0 credential pointed at [our authorization server](/oauth) — the settings are the ones listed under [Endpoints](/oauth#endpoints) on the OAuth page, including the mandatory `resource` parameter and the `X-Atomic-Account-Id` header.
+- **OAuth2** (default for new nodes) — a person signs in once and authorizes n8n for the inboxes they own. See [Connect with OAuth2](#connect-with-oauth). The node uses the access token for JMAP, n8n refreshes it, and no proof of work runs on the n8n worker.
+- **API Key** — the workflow owns its inbox, no human sign-in. Either run the **Register** action once (proof-of-work signup) or paste an existing API key into an **Atomic Mail API** credential. See [Credentials](#credentials); the underlying HTTP chain is [REST authentication](/rest-auth).
+
+Nodes added before 0.3.38 stay on **API Key** and work as before.
+
+## Connect with OAuth2 {#connect-with-oauth}
+
+1. Create an **Atomic Mail OAuth2 API** credential.
+2. **Client ID.** On n8n Cloud, keep the value that is already filled in. A self-hosted n8n has its own callback URL, so it needs its own client: copy the **OAuth Redirect URL** from the credential dialog, register a client with it, and paste the returned `client_id`:
+
+   ```bash
+   curl -X POST https://auth.atomicmail.ai/oauth/register \
+     -H "Content-Type: application/json" \
+     -d '{
+       "client_name": "n8n",
+       "redirect_uris": ["https://<your n8n host>/rest/oauth2-credential/callback"],
+       "token_endpoint_auth_method": "none",
+       "grant_types": ["authorization_code", "refresh_token"],
+       "response_types": ["code"]
+     }'
+   ```
+
+   A client registered this way is removed after 90 days without use. If sign-in then reports an unknown client, register again.
+3. **Scope.** *Read Only* (`mail.read`, default) or *Read and Send* (`mail.read mail.send`).
+4. Click **Connect my account**, sign in, and pick or create the inbox on the consent screen.
+5. On the node, pick the **Inbox**. With exactly one inbox on the connection you can leave it empty.
+
+With OAuth2 the node does not offer **Register** (the inbox comes from the consent screen) or attachments on **Send**; use **API Key** for those.
 
 ## Install
 
@@ -56,7 +83,7 @@ fastest registration, run n8n natively with `npm run dev` in
 
 ## Credentials {#credentials}
 
-The **Atomic Mail API** credential is optional:
+These settings apply to **API Key** authentication. The **Atomic Mail API** credential is optional:
 
 - **API Key** — paste an existing Atomic Mail API key, or leave empty and use **Register**.
 - **Auth URL** — default `https://auth.atomicmail.ai`
@@ -98,7 +125,7 @@ After **Register**, read the `_next` hint in the output and set up the inbox che
 
 On first activation, the trigger seeds a watermark so existing mail is not replayed. Only messages with `receivedAt` newer than the watermark fire subsequent runs.
 
-Requires the same auth as actions: Register, credential API key, or inline API key override.
+Requires the same authentication as actions: the OAuth2 credential, or with **API Key** a **Register** run, a credential, or the inline key.
 
 ## Presets and JMAP
 

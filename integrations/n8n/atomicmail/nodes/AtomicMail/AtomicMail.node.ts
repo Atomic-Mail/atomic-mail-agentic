@@ -1,13 +1,16 @@
 import type {
 	IExecuteFunctions,
 	IDataObject,
+	ILoadOptionsFunctions,
 	INodeExecutionData,
+	INodePropertyOptions,
 	INodeType,
 	INodeTypeDescription,
 } from 'n8n-workflow';
 import { NodeConnectionTypes, NodeOperationError } from 'n8n-workflow';
 
 import {
+	type AgentSession,
 	getHelp,
 	HELP_TOPIC_LIST,
 	postRegisterCronReminder,
@@ -19,7 +22,14 @@ import {
 	executePreset,
 	parseVarsJson,
 	type JmapExecutionResult,
+	type JmapSession,
 } from '../../lib/jmap';
+import {
+	createOAuthSession,
+	jmapSetErrorMessage,
+	oauthErrorMessage,
+	oauthInboxOptions,
+} from '../../lib/oauth';
 import {
 	authPassthrough,
 	credentialsFromData,
@@ -40,9 +50,11 @@ function unwrapJmapResult(
 	context: IExecuteFunctions,
 	itemIndex: number,
 	result: JmapExecutionResult,
+	oauth: boolean,
 ): { status: number; body: unknown } {
 	if (!result.ok) {
-		throw new NodeOperationError(context.getNode(), result.message, { itemIndex });
+		const message = oauth ? oauthErrorMessage(result) : result.message;
+		throw new NodeOperationError(context.getNode(), message, { itemIndex });
 	}
 	return { status: result.status, body: result.body };
 }
@@ -56,7 +68,7 @@ export class AtomicMail implements INodeType {
 			dark: 'file:../../icons/atomicmail.dark.svg',
 		},
 		group: ['transform'],
-		version: 1,
+		version: [1, 1.1],
 		subtitle: '={{$parameter["operation"] + ": " + $parameter["resource"]}}',
 		description:
 			'Programmable @atomicmail.ai inbox for agents — register, list inbox, send, reply, and raw JMAP.',
@@ -68,11 +80,67 @@ export class AtomicMail implements INodeType {
 		usableAsTool: true,
 		credentials: [
 			{
+				name: 'atomicMailOAuth2Api',
+				required: true,
+				displayOptions: {
+					show: { authentication: ['oAuth2'] },
+				},
+			},
+			{
 				name: 'atomicMailApi',
 				required: false,
+				displayOptions: {
+					show: { authentication: ['apiKey'] },
+				},
 			},
 		],
 		properties: [
+			{
+				displayName: 'Authentication',
+				name: 'authentication',
+				type: 'options',
+				noDataExpression: true,
+				options: [
+					{
+						name: 'API Key',
+						value: 'apiKey',
+						description: 'An inbox that the agent registers and owns',
+					},
+					{
+						name: 'OAuth2',
+						value: 'oAuth2',
+						description: 'A person signs in and authorizes n8n',
+					},
+				],
+				default: 'apiKey',
+				displayOptions: {
+					show: { '@version': [1] },
+					hide: { resource: ['help'] },
+				},
+			},
+			{
+				displayName: 'Authentication',
+				name: 'authentication',
+				type: 'options',
+				noDataExpression: true,
+				options: [
+					{
+						name: 'API Key',
+						value: 'apiKey',
+						description: 'An inbox that the agent registers and owns',
+					},
+					{
+						name: 'OAuth2',
+						value: 'oAuth2',
+						description: 'A person signs in and authorizes n8n',
+					},
+				],
+				default: 'oAuth2',
+				displayOptions: {
+					show: { '@version': [1.1] },
+					hide: { resource: ['help'] },
+				},
+			},
 			{
 				displayName: 'Resource',
 				name: 'resource',
@@ -149,12 +217,28 @@ export class AtomicMail implements INodeType {
 				default: 'get',
 			},
 			{
+				displayName: 'Inbox Name or ID',
+				name: 'inbox',
+				type: 'options',
+				typeOptions: {
+					loadOptionsMethod: 'getInboxes',
+				},
+				default: '',
+				description:
+					'Which inbox to act as. Leave empty when the connection has exactly one inbox. Choose from the list, or specify an ID using an <a href="https://docs.n8n.io/code/expressions/">expression</a>.',
+				displayOptions: {
+					show: { authentication: ['oAuth2'] },
+					hide: { resource: ['account', 'help'] },
+				},
+			},
+			{
 				displayName: 'Account Namespace',
 				name: 'accountId',
 				type: 'string',
 				default: 'default',
 				description: 'Leave as `default` to match **Register**, or set a unique name for multiple inboxes in this workflow',
 				displayOptions: {
+					show: { authentication: ['apiKey'] },
 					hide: { resource: ['help'] },
 				},
 			},
@@ -167,6 +251,7 @@ export class AtomicMail implements INodeType {
 				description:
 					'Paste an existing key. Leave empty to use the key saved by **Register** or the connected credential.',
 				displayOptions: {
+					show: { authentication: ['apiKey'] },
 					hide: { resource: ['account', 'help'] },
 				},
 			},
@@ -338,6 +423,14 @@ export class AtomicMail implements INodeType {
 		],
 	};
 
+	methods = {
+		loadOptions: {
+			async getInboxes(this: ILoadOptionsFunctions): Promise<INodePropertyOptions[]> {
+				return await oauthInboxOptions(this);
+			},
+		},
+	};
+
 	async execute(this: IExecuteFunctions): Promise<INodeExecutionData[][]> {
 		const items = this.getInputData();
 		const returnData: INodeExecutionData[] = [];
@@ -359,12 +452,27 @@ export class AtomicMail implements INodeType {
 					continue;
 				}
 
-				const accountId = normalizeAccountId(this.getNodeParameter('accountId', itemIndex));
 				const itemJson = items[itemIndex]?.json;
-				const credentials = credentialsFromData(
-					await this.getCredentials('atomicMailApi').catch(() => undefined),
+				const oauth =
+					this.getNodeParameter('authentication', itemIndex, 'apiKey') === 'oAuth2';
+				if (oauth && resource === 'account') {
+					throw new NodeOperationError(
+						this.getNode(),
+						'Register is for API Key authentication. With OAuth2 the inbox is created or picked when you connect the credential.',
+						{ itemIndex },
+					);
+				}
+				const accountId = normalizeAccountId(
+					this.getNodeParameter('accountId', itemIndex, 'default'),
 				);
-				const inlineApiKey = this.getNodeParameter('apiKey', itemIndex, '') as string;
+				const credentials = oauth
+					? undefined
+					: credentialsFromData(
+							await this.getCredentials('atomicMailApi').catch(() => undefined),
+						);
+				const inlineApiKey = oauth
+					? ''
+					: (this.getNodeParameter('apiKey', itemIndex, '') as string);
 
 				if (resource === 'account' && operation === 'ensureRegistered') {
 					if (await hasStoredCredentials(staticData, accountId)) {
@@ -432,20 +540,23 @@ export class AtomicMail implements INodeType {
 					continue;
 				}
 
-				const session = await resolveSessionForExecute(
-					staticData,
-					accountId,
-					credentials,
-					inlineApiKey,
-					true,
-					itemJson,
-				);
+				const session: JmapSession = oauth
+					? await createOAuthSession(this, this.getNodeParameter('inbox', itemIndex, ''))
+					: await resolveSessionForExecute(
+							staticData,
+							accountId,
+							credentials,
+							inlineApiKey,
+							true,
+							itemJson,
+						);
 
 				if (resource === 'inbox' && operation === 'list') {
 					const result = unwrapJmapResult(
 						this,
 						itemIndex,
 						await executePreset(session, 'list_inbox.json'),
+						oauth,
 					);
 					returnData.push({
 						json: {
@@ -466,9 +577,16 @@ export class AtomicMail implements INodeType {
 					const binaryProperty = optionalTrimmedString(
 						this.getNodeParameter('binaryProperty', itemIndex, ''),
 					);
+					if (oauth && binaryProperty) {
+						throw new NodeOperationError(
+							this.getNode(),
+							'Attachments are not supported with OAuth2 yet. Use API Key authentication to send attachments.',
+							{ itemIndex },
+						);
+					}
 					const attachmentResult = await attachmentVarsFromBinaryProperty(
 						this,
-						session,
+						session as AgentSession,
 						itemIndex,
 						binaryProperty,
 					);
@@ -493,7 +611,12 @@ export class AtomicMail implements INodeType {
 								: 'send_mail.json',
 							vars,
 						),
+						oauth,
 					);
+					const sendError = oauth ? jmapSetErrorMessage(result.body) : undefined;
+					if (sendError) {
+						throw new NodeOperationError(this.getNode(), sendError, { itemIndex });
+					}
 					returnData.push({
 						json: {
 							...authPassthrough(itemJson),
@@ -516,7 +639,12 @@ export class AtomicMail implements INodeType {
 							MAIL_ID: mailId,
 							BODY: body,
 						}),
+						oauth,
 					);
+					const replyError = oauth ? jmapSetErrorMessage(result.body) : undefined;
+					if (replyError) {
+						throw new NodeOperationError(this.getNode(), replyError, { itemIndex });
+					}
 					returnData.push({
 						json: {
 							...authPassthrough(itemJson),
@@ -564,7 +692,7 @@ export class AtomicMail implements INodeType {
 						jmapResult = await executePreset(session, opsFile, parsedVars.vars, { dryRun });
 					}
 
-					const result = unwrapJmapResult(this, itemIndex, jmapResult);
+					const result = unwrapJmapResult(this, itemIndex, jmapResult, oauth);
 					returnData.push({
 						json: {
 							...authPassthrough(itemJson),

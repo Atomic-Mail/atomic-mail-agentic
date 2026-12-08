@@ -3,6 +3,16 @@
 Notable changes to Atomic Mail Agentic. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.3.38] - Unreleased
+
+### Added
+
+- **n8n node: sign in with OAuth2.** A new **Atomic Mail OAuth2 API**
+  credential lets a person authorize n8n for their inbox, with no API key in the
+  workflow and no proof of work. It is the default for newly added nodes; nodes
+  already in your workflows stay on **API Key** and work as before. With OAuth2,
+  **Register** and attachments on **Send** are not available.
+
 ## [0.3.37] - 2026-12-08
 
 ### Changed

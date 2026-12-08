@@ -5,14 +5,16 @@ const n8n_workflow_1 = require("n8n-workflow");
 const index_js_1 = require("../../vendor/agentic-core/index.js");
 const attachments_1 = require("../../lib/attachments");
 const jmap_1 = require("../../lib/jmap");
+const oauth_1 = require("../../lib/oauth");
 const session_1 = require("../../lib/session");
 const props_1 = require("../../lib/props");
 const MANUAL_REGISTER_MESSAGE = 'Register cannot create an inbox in a manual test run, because the new API key would be lost when the run ends.';
 const MANUAL_REGISTER_DESCRIPTION = 'Register keeps the new API key in workflow static data, and n8n saves static data only when an active workflow is started by its trigger. ' +
     'Activate the workflow and let its trigger run Register, or create the inbox at https://dashboard.atomicmail.ai and connect its API key with an Atomic Mail API credential.';
-function unwrapJmapResult(context, itemIndex, result) {
+function unwrapJmapResult(context, itemIndex, result, oauth) {
     if (!result.ok) {
-        throw new n8n_workflow_1.NodeOperationError(context.getNode(), result.message, { itemIndex });
+        const message = oauth ? (0, oauth_1.oauthErrorMessage)(result) : result.message;
+        throw new n8n_workflow_1.NodeOperationError(context.getNode(), message, { itemIndex });
     }
     return { status: result.status, body: result.body };
 }
@@ -26,7 +28,7 @@ class AtomicMail {
                 dark: 'file:../../icons/atomicmail.dark.svg',
             },
             group: ['transform'],
-            version: 1,
+            version: [1, 1.1],
             subtitle: '={{$parameter["operation"] + ": " + $parameter["resource"]}}',
             description: 'Programmable @atomicmail.ai inbox for agents — register, list inbox, send, reply, and raw JMAP.',
             defaults: {
@@ -37,11 +39,67 @@ class AtomicMail {
             usableAsTool: true,
             credentials: [
                 {
+                    name: 'atomicMailOAuth2Api',
+                    required: true,
+                    displayOptions: {
+                        show: { authentication: ['oAuth2'] },
+                    },
+                },
+                {
                     name: 'atomicMailApi',
                     required: false,
+                    displayOptions: {
+                        show: { authentication: ['apiKey'] },
+                    },
                 },
             ],
             properties: [
+                {
+                    displayName: 'Authentication',
+                    name: 'authentication',
+                    type: 'options',
+                    noDataExpression: true,
+                    options: [
+                        {
+                            name: 'API Key',
+                            value: 'apiKey',
+                            description: 'An inbox that the agent registers and owns',
+                        },
+                        {
+                            name: 'OAuth2',
+                            value: 'oAuth2',
+                            description: 'A person signs in and authorizes n8n',
+                        },
+                    ],
+                    default: 'apiKey',
+                    displayOptions: {
+                        show: { '@version': [1] },
+                        hide: { resource: ['help'] },
+                    },
+                },
+                {
+                    displayName: 'Authentication',
+                    name: 'authentication',
+                    type: 'options',
+                    noDataExpression: true,
+                    options: [
+                        {
+                            name: 'API Key',
+                            value: 'apiKey',
+                            description: 'An inbox that the agent registers and owns',
+                        },
+                        {
+                            name: 'OAuth2',
+                            value: 'oAuth2',
+                            description: 'A person signs in and authorizes n8n',
+                        },
+                    ],
+                    default: 'oAuth2',
+                    displayOptions: {
+                        show: { '@version': [1.1] },
+                        hide: { resource: ['help'] },
+                    },
+                },
                 {
                     displayName: 'Resource',
                     name: 'resource',
@@ -118,12 +176,27 @@ class AtomicMail {
                     default: 'get',
                 },
                 {
+                    displayName: 'Inbox Name or ID',
+                    name: 'inbox',
+                    type: 'options',
+                    typeOptions: {
+                        loadOptionsMethod: 'getInboxes',
+                    },
+                    default: '',
+                    description: 'Which inbox to act as. Leave empty when the connection has exactly one inbox. Choose from the list, or specify an ID using an <a href="https://docs.n8n.io/code/expressions/">expression</a>.',
+                    displayOptions: {
+                        show: { authentication: ['oAuth2'] },
+                        hide: { resource: ['account', 'help'] },
+                    },
+                },
+                {
                     displayName: 'Account Namespace',
                     name: 'accountId',
                     type: 'string',
                     default: 'default',
                     description: 'Leave as `default` to match **Register**, or set a unique name for multiple inboxes in this workflow',
                     displayOptions: {
+                        show: { authentication: ['apiKey'] },
                         hide: { resource: ['help'] },
                     },
                 },
@@ -135,6 +208,7 @@ class AtomicMail {
                     default: '',
                     description: 'Paste an existing key. Leave empty to use the key saved by **Register** or the connected credential.',
                     displayOptions: {
+                        show: { authentication: ['apiKey'] },
                         hide: { resource: ['account', 'help'] },
                     },
                 },
@@ -305,6 +379,13 @@ class AtomicMail {
                 },
             ],
         };
+        this.methods = {
+            loadOptions: {
+                async getInboxes() {
+                    return await (0, oauth_1.oauthInboxOptions)(this);
+                },
+            },
+        };
     }
     async execute() {
         var _a, _b, _c;
@@ -324,10 +405,18 @@ class AtomicMail {
                     });
                     continue;
                 }
-                const accountId = (0, props_1.normalizeAccountId)(this.getNodeParameter('accountId', itemIndex));
                 const itemJson = (_a = items[itemIndex]) === null || _a === void 0 ? void 0 : _a.json;
-                const credentials = (0, session_1.credentialsFromData)(await this.getCredentials('atomicMailApi').catch(() => undefined));
-                const inlineApiKey = this.getNodeParameter('apiKey', itemIndex, '');
+                const oauth = this.getNodeParameter('authentication', itemIndex, 'apiKey') === 'oAuth2';
+                if (oauth && resource === 'account') {
+                    throw new n8n_workflow_1.NodeOperationError(this.getNode(), 'Register is for API Key authentication. With OAuth2 the inbox is created or picked when you connect the credential.', { itemIndex });
+                }
+                const accountId = (0, props_1.normalizeAccountId)(this.getNodeParameter('accountId', itemIndex, 'default'));
+                const credentials = oauth
+                    ? undefined
+                    : (0, session_1.credentialsFromData)(await this.getCredentials('atomicMailApi').catch(() => undefined));
+                const inlineApiKey = oauth
+                    ? ''
+                    : this.getNodeParameter('apiKey', itemIndex, '');
                 if (resource === 'account' && operation === 'ensureRegistered') {
                     if (await (0, session_1.hasStoredCredentials)(staticData, accountId)) {
                         const storedInbox = await (0, session_1.loadStoredInbox)(staticData, accountId);
@@ -370,9 +459,11 @@ class AtomicMail {
                     });
                     continue;
                 }
-                const session = await (0, session_1.resolveSessionForExecute)(staticData, accountId, credentials, inlineApiKey, true, itemJson);
+                const session = oauth
+                    ? await (0, oauth_1.createOAuthSession)(this, this.getNodeParameter('inbox', itemIndex, ''))
+                    : await (0, session_1.resolveSessionForExecute)(staticData, accountId, credentials, inlineApiKey, true, itemJson);
                 if (resource === 'inbox' && operation === 'list') {
-                    const result = unwrapJmapResult(this, itemIndex, await (0, jmap_1.executePreset)(session, 'list_inbox.json'));
+                    const result = unwrapJmapResult(this, itemIndex, await (0, jmap_1.executePreset)(session, 'list_inbox.json'), oauth);
                     returnData.push({
                         json: {
                             ...(0, session_1.authPassthrough)(itemJson),
@@ -389,6 +480,9 @@ class AtomicMail {
                     const subject = (0, props_1.requiredString)(this.getNodeParameter('subject', itemIndex), 'subject');
                     const body = (0, props_1.requiredString)(this.getNodeParameter('body', itemIndex), 'body');
                     const binaryProperty = (0, props_1.optionalTrimmedString)(this.getNodeParameter('binaryProperty', itemIndex, ''));
+                    if (oauth && binaryProperty) {
+                        throw new n8n_workflow_1.NodeOperationError(this.getNode(), 'Attachments are not supported with OAuth2 yet. Use API Key authentication to send attachments.', { itemIndex });
+                    }
                     const attachmentResult = await (0, attachments_1.attachmentVarsFromBinaryProperty)(this, session, itemIndex, binaryProperty);
                     if (!attachmentResult.ok) {
                         throw new n8n_workflow_1.NodeOperationError(this.getNode(), attachmentResult.message, {
@@ -403,7 +497,11 @@ class AtomicMail {
                     };
                     const result = unwrapJmapResult(this, itemIndex, await (0, jmap_1.executePreset)(session, attachmentResult.vars
                         ? 'send_mail_blob_attachment.json'
-                        : 'send_mail.json', vars));
+                        : 'send_mail.json', vars), oauth);
+                    const sendError = oauth ? (0, oauth_1.jmapSetErrorMessage)(result.body) : undefined;
+                    if (sendError) {
+                        throw new n8n_workflow_1.NodeOperationError(this.getNode(), sendError, { itemIndex });
+                    }
                     returnData.push({
                         json: {
                             ...(0, session_1.authPassthrough)(itemJson),
@@ -421,7 +519,11 @@ class AtomicMail {
                     const result = unwrapJmapResult(this, itemIndex, await (0, jmap_1.executePreset)(session, 'reply.json', {
                         MAIL_ID: mailId,
                         BODY: body,
-                    }));
+                    }), oauth);
+                    const replyError = oauth ? (0, oauth_1.jmapSetErrorMessage)(result.body) : undefined;
+                    if (replyError) {
+                        throw new n8n_workflow_1.NodeOperationError(this.getNode(), replyError, { itemIndex });
+                    }
                     returnData.push({
                         json: {
                             ...(0, session_1.authPassthrough)(itemJson),
@@ -459,7 +561,7 @@ class AtomicMail {
                         const opsFile = (0, props_1.requiredString)(this.getNodeParameter('opsFile', itemIndex, ''), 'opsFile');
                         jmapResult = await (0, jmap_1.executePreset)(session, opsFile, parsedVars.vars, { dryRun });
                     }
-                    const result = unwrapJmapResult(this, itemIndex, jmapResult);
+                    const result = unwrapJmapResult(this, itemIndex, jmapResult, oauth);
                     returnData.push({
                         json: {
                             ...(0, session_1.authPassthrough)(itemJson),

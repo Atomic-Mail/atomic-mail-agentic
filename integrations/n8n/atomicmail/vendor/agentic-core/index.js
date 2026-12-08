@@ -658,7 +658,7 @@ async function runJmapRequest(input) {
       SENT_MAILBOX_ID: () => fetchSentMailboxId(input.session),
       ...replyContextResolvers(
         async () => fetchReplyContext(
-          async (envelope2) => postJmap(
+          async (envelope2) => (input.session.post ?? postJmap)(
             await input.session.getJmapPostUrl(),
             await input.session.getCapabilityToken(),
             envelope2
@@ -701,7 +701,7 @@ async function runJmapRequest(input) {
     };
   }
   const capabilityJwt = await input.session.getCapabilityToken();
-  const { ok, status, bodyText } = await postJmap(
+  const { ok, status, bodyText } = await (input.session.post ?? postJmap)(
     jmapPostUrl,
     capabilityJwt,
     envelope
@@ -721,7 +721,7 @@ async function fetchMailboxIdByRole(port, role) {
     ]
   };
   const jmapPostUrl = await port.getJmapPostUrl();
-  const { ok, status, bodyText } = await postJmap(
+  const { ok, status, bodyText } = await (port.post ?? postJmap)(
     jmapPostUrl,
     capabilityJwt,
     envelope

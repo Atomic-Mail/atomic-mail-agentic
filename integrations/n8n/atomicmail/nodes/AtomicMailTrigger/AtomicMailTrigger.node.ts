@@ -1,13 +1,16 @@
 import type {
 	IDataObject,
+	ILoadOptionsFunctions,
 	INodeExecutionData,
+	INodePropertyOptions,
 	INodeType,
 	INodeTypeDescription,
 	IPollFunctions,
 } from 'n8n-workflow';
 import { NodeConnectionTypes, NodeOperationError } from 'n8n-workflow';
 
-import { executePreset } from '../../lib/jmap';
+import { executePreset, type JmapSession } from '../../lib/jmap';
+import { createOAuthSession, oauthErrorMessage, oauthInboxOptions } from '../../lib/oauth';
 import {
 	credentialsFromData,
 	resolveSessionForExecute,
@@ -56,8 +59,9 @@ export class AtomicMailTrigger implements INodeType {
 			dark: 'file:../../icons/atomicmail.dark.svg',
 		},
 		group: ['trigger'],
-		version: 1,
-		subtitle: '={{$parameter["accountId"] || "default"}}',
+		version: [1, 1.1],
+		subtitle:
+			'={{$parameter["authentication"] === "oAuth2" ? "OAuth2" : $parameter["accountId"] || "default"}}',
 		description:
 			'Polls your Atomic Mail inbox on a schedule (default ~5 minutes) and starts the workflow when new mail arrives',
 		defaults: {
@@ -68,11 +72,79 @@ export class AtomicMailTrigger implements INodeType {
 		polling: true,
 		credentials: [
 			{
+				name: 'atomicMailOAuth2Api',
+				required: true,
+				displayOptions: {
+					show: { authentication: ['oAuth2'] },
+				},
+			},
+			{
 				name: 'atomicMailApi',
 				required: false,
+				displayOptions: {
+					show: { authentication: ['apiKey'] },
+				},
 			},
 		],
 		properties: [
+			{
+				displayName: 'Authentication',
+				name: 'authentication',
+				type: 'options',
+				noDataExpression: true,
+				options: [
+					{
+						name: 'API Key',
+						value: 'apiKey',
+						description: 'An inbox that the agent registers and owns',
+					},
+					{
+						name: 'OAuth2',
+						value: 'oAuth2',
+						description: 'A person signs in and authorizes n8n',
+					},
+				],
+				default: 'apiKey',
+				displayOptions: {
+					show: { '@version': [1] },
+				},
+			},
+			{
+				displayName: 'Authentication',
+				name: 'authentication',
+				type: 'options',
+				noDataExpression: true,
+				options: [
+					{
+						name: 'API Key',
+						value: 'apiKey',
+						description: 'An inbox that the agent registers and owns',
+					},
+					{
+						name: 'OAuth2',
+						value: 'oAuth2',
+						description: 'A person signs in and authorizes n8n',
+					},
+				],
+				default: 'oAuth2',
+				displayOptions: {
+					show: { '@version': [1.1] },
+				},
+			},
+			{
+				displayName: 'Inbox Name or ID',
+				name: 'inbox',
+				type: 'options',
+				typeOptions: {
+					loadOptionsMethod: 'getInboxes',
+				},
+				default: '',
+				description:
+					'Which inbox to poll. Leave empty when the connection has exactly one inbox. Choose from the list, or specify an ID using an <a href="https://docs.n8n.io/code/expressions/">expression</a>.',
+				displayOptions: {
+					show: { authentication: ['oAuth2'] },
+				},
+			},
 			{
 				displayName: 'Poll Interval (Minutes)',
 				name: 'pollIntervalMinutes',
@@ -90,6 +162,9 @@ export class AtomicMailTrigger implements INodeType {
 				type: 'string',
 				default: 'default',
 				description: 'Leave as `default` to match **Register**, or set a unique name for multiple inboxes',
+				displayOptions: {
+					show: { authentication: ['apiKey'] },
+				},
 			},
 			{
 				displayName: 'API Key (Optional Override)',
@@ -99,9 +174,20 @@ export class AtomicMailTrigger implements INodeType {
 				default: '',
 				description:
 					'Paste an existing key. Leave empty to use the key saved by **Register** or the connected credential.',
+				displayOptions: {
+					show: { authentication: ['apiKey'] },
+				},
 			},
 		],
 		usableAsTool: true,
+	};
+
+	methods = {
+		loadOptions: {
+			async getInboxes(this: ILoadOptionsFunctions): Promise<INodePropertyOptions[]> {
+				return await oauthInboxOptions(this);
+			},
+		},
 	};
 
 	async poll(this: IPollFunctions): Promise<INodeExecutionData[][] | null> {
@@ -113,23 +199,29 @@ export class AtomicMailTrigger implements INodeType {
 			nodeStaticData.lastPollMs = lastPollMs;
 		}
 
-		const accountId = normalizeAccountId(this.getNodeParameter('accountId'));
-		const inlineApiKey = this.getNodeParameter('apiKey', '') as string;
-		const credentials = credentialsFromData(
-			await this.getCredentials('atomicMailApi').catch(() => undefined),
-		);
+		const oauth = this.getNodeParameter('authentication', 'apiKey') === 'oAuth2';
+		const accountId = normalizeAccountId(this.getNodeParameter('accountId', 'default'));
+		const inlineApiKey = oauth ? '' : (this.getNodeParameter('apiKey', '') as string);
+		const credentials = oauth
+			? undefined
+			: credentialsFromData(await this.getCredentials('atomicMailApi').catch(() => undefined));
 
 		try {
-			const session = await resolveSessionForExecute(
-				credentialStaticData,
-				accountId,
-				credentials,
-				inlineApiKey,
-				true,
-			);
+			const session: JmapSession = oauth
+				? await createOAuthSession(this, this.getNodeParameter('inbox', ''))
+				: await resolveSessionForExecute(
+						credentialStaticData,
+						accountId,
+						credentials,
+						inlineApiKey,
+						true,
+					);
 			const result = await executePreset(session, 'list_inbox.json');
 			if (!result.ok) {
-				throw new NodeOperationError(this.getNode(), result.message);
+				throw new NodeOperationError(
+					this.getNode(),
+					oauth ? oauthErrorMessage(result) : result.message,
+				);
 			}
 			const emails = extractEmails(result.body);
 
@@ -160,7 +252,7 @@ export class AtomicMailTrigger implements INodeType {
 			];
 		} catch (error) {
 			const message = error instanceof Error ? error.message : String(error);
-			if (optionalTrimmedString(inlineApiKey) || credentials?.apiKey) {
+			if (oauth || optionalTrimmedString(inlineApiKey) || credentials?.apiKey) {
 				throw new NodeOperationError(this.getNode(), message);
 			}
 			throw new NodeOperationError(

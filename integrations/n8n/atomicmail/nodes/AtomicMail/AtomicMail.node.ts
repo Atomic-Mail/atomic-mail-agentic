@@ -24,10 +24,17 @@ import {
 	authPassthrough,
 	credentialsFromData,
 	hasStoredCredentials,
-	loadStoredAuthSummary,
+	loadStoredInbox,
 	resolveSessionForExecute,
 } from '../../lib/session';
 import { normalizeAccountId, optionalTrimmedString, requiredString } from '../../lib/props';
+
+const MANUAL_REGISTER_MESSAGE =
+	'Register cannot create an inbox in a manual test run, because the new API key would be lost when the run ends.';
+
+const MANUAL_REGISTER_DESCRIPTION =
+	'Register keeps the new API key in workflow static data, and n8n saves static data only when an active workflow is started by its trigger. ' +
+	'Activate the workflow and let its trigger run Register, or create the inbox at https://dashboard.atomicmail.ai and connect its API key with an Atomic Mail API credential.';
 
 function unwrapJmapResult(
 	context: IExecuteFunctions,
@@ -158,7 +165,7 @@ export class AtomicMail implements INodeType {
 				typeOptions: { password: true },
 				default: '',
 				description:
-					'Paste an existing key or an expression from **Register**. Leave empty to use saved credentials or the connected credential.',
+					'Paste an existing key. Leave empty to use the key saved by **Register** or the connected credential.',
 				displayOptions: {
 					hide: { resource: ['account', 'help'] },
 				},
@@ -361,7 +368,7 @@ export class AtomicMail implements INodeType {
 
 				if (resource === 'account' && operation === 'ensureRegistered') {
 					if (await hasStoredCredentials(staticData, accountId)) {
-						const stored = await loadStoredAuthSummary(staticData, accountId);
+						const storedInbox = await loadStoredInbox(staticData, accountId);
 						const session = await resolveSessionForExecute(
 							staticData,
 							accountId,
@@ -376,9 +383,8 @@ export class AtomicMail implements INodeType {
 								...authPassthrough(itemJson),
 								skipped: true,
 								idempotent: true,
-								inbox: stored?.inbox ?? session.currentInboxId ?? '',
+								inbox: storedInbox ?? session.currentInboxId ?? '',
 								accountId: accountIdResolved,
-								...(stored?.apiKey ? { apiKey: stored.apiKey } : {}),
 							},
 							pairedItem: { item: itemIndex },
 						});
@@ -403,19 +409,22 @@ export class AtomicMail implements INodeType {
 						false,
 						itemJson,
 					);
-					const result = await session.register(username, { forced });
-					const merged: IDataObject = {
-						...authPassthrough(itemJson),
-						...result,
-					};
-					if (!merged.apiKey) {
-						const stored = await loadStoredAuthSummary(staticData, accountId);
-						if (stored?.apiKey) merged.apiKey = stored.apiKey;
-						if (stored?.inbox && !merged.inbox) merged.inbox = stored.inbox;
+					// n8n saves workflow static data only for production executions, so a key
+					// created in a manual test run could never be read again.
+					if (this.getMode() === 'manual' && (!session.hasApiKey || forced)) {
+						throw new NodeOperationError(this.getNode(), MANUAL_REGISTER_MESSAGE, {
+							itemIndex,
+							description: MANUAL_REGISTER_DESCRIPTION,
+						});
 					}
+					// The API key stays in workflow static data; only non-secret fields are returned.
+					const registered = await session.register(username, { forced });
 					returnData.push({
 						json: {
-							...merged,
+							...authPassthrough(itemJson),
+							inbox: registered.inbox,
+							accountId: registered.accountId,
+							...(registered.idempotent ? { idempotent: true } : {}),
 							_next: [postRegisterCronReminder],
 						},
 						pairedItem: { item: itemIndex },

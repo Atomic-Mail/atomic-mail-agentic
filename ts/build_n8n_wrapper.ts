@@ -7,6 +7,8 @@ import * as esbuild from "npm:esbuild@0.25.0";
 import { parseReleaseVersion } from "./lib/version.ts";
 import { ATOMICMAIL_MCP_VERSION } from "./src/mcp/version.ts";
 
+const TS_DIR = new URL("./", import.meta.url);
+const REPO_ROOT = new URL("../", import.meta.url);
 const TS_LIB = new URL("./src/lib/", import.meta.url);
 const SHARED_PRESETS = new URL("../shared/presets/", import.meta.url);
 const PLUGIN_DIR = new URL("../integrations/n8n/atomicmail/", import.meta.url);
@@ -69,6 +71,14 @@ async function writeBundledPresetsGenerated(): Promise<void> {
     "",
   ].join("\n");
   await Deno.writeTextFile(PRESETS_GENERATED, content);
+  // Keep the generated file in the repo's format so a rebuild leaves no diff.
+  const fmt = await new Deno.Command(Deno.execPath(), {
+    args: ["fmt", "--quiet", PRESETS_GENERATED.pathname],
+    cwd: TS_DIR.pathname,
+  }).output();
+  if (!fmt.success) {
+    throw new Error("deno fmt failed for bundled-presets.generated.ts");
+  }
 }
 
 async function stampNodePackageVersion(): Promise<void> {
@@ -284,6 +294,22 @@ export declare function assertAttachmentBytesWithinBlobLimit(
   await Deno.writeTextFile(VENDOR_TYPES, dts);
 }
 
+/**
+ * esbuild labels each bundled module with its path. For npm packages that is
+ * the local package cache, which differs per machine; rewrite those labels to
+ * `npm:<package>/<version>/<file>` so the bundle is identical everywhere.
+ */
+async function normalizeModuleComments(): Promise<void> {
+  const text = await Deno.readTextFile(VENDOR_INDEX);
+  const normalized = text.replace(
+    /^\/\/ \S*\/registry\.npmjs\.org\/(\S+)$/gm,
+    "// npm:$1",
+  );
+  if (normalized !== text) {
+    await Deno.writeTextFile(VENDOR_INDEX, normalized);
+  }
+}
+
 async function cleanVendorDir(): Promise<void> {
   try {
     for await (const entry of Deno.readDir(VENDOR_DIR)) {
@@ -309,6 +335,9 @@ const nobleScryptPath = new URL(nobleScryptUrl).pathname;
 const nobleEsmDir = nobleScryptPath.replace(/\/scrypt\.js$/, "/");
 
 const result = await esbuild.build({
+  // Module comments in the bundle are relative to this directory, so the
+  // output does not depend on where the build is started from.
+  absWorkingDir: REPO_ROOT.pathname.replace(/\/$/, ""),
   entryPoints: [VENDOR_ENTRY.pathname],
   outfile: VENDOR_INDEX.pathname,
   bundle: true,
@@ -324,6 +353,7 @@ if (result.errors.length > 0) {
   throw new Error("esbuild n8n vendor bundle failed");
 }
 
+await normalizeModuleComments();
 await writeVendorTypes();
 
 if (releaseVersion) {

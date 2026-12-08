@@ -78,14 +78,50 @@ jobs:
           cache: npm
           cache-dependency-path: integrations/n8n/atomicmail/package-lock.json
 
-      - name: Build n8n vendor with release version
-        run: npm run build:n8n -- "${{ steps.version.outputs.version }}"
+      # The published version is the one committed in package.json, so every
+      # npm release matches a commit in this repository. A release whose tag is
+      # a different version does not publish this package.
+      - name: Check committed package version
+        id: committed
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          COMMITTED=$(node -p "require('./integrations/n8n/atomicmail/package.json').version")
+          if [ "$COMMITTED" = "$VERSION" ]; then
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          MESSAGE="integrations/n8n/atomicmail/package.json is at $COMMITTED, the requested version is $VERSION."
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            echo "::error::$MESSAGE Commit the new version first."
+            exit 1
+          fi
+          echo "publish=false" >> "$GITHUB_OUTPUT"
+          echo "::notice::$MESSAGE Skipping the n8n publish for this release."
+
+      - name: Build n8n vendor bundle
+        if: steps.committed.outputs.publish == 'true'
+        run: npm run build:n8n
+
+      # The bundle is committed so it can be reviewed. Publishing stops if the
+      # committed copy is not what the sources build to.
+      - name: Check committed vendor bundle
+        if: steps.committed.outputs.publish == 'true'
+        run: |
+          if [ -n "$(git status --porcelain -- integrations/n8n/atomicmail/vendor)" ]; then
+            git status --short -- integrations/n8n/atomicmail/vendor
+            echo "::error::integrations/n8n/atomicmail/vendor is out of date. Run 'npm run build:n8n' and commit the result."
+            exit 1
+          fi
 
       - name: Install dependencies
+        if: steps.committed.outputs.publish == 'true'
         working-directory: integrations/n8n/atomicmail
         run: npm ci
 
       - name: Release to npm with provenance
+        if: steps.committed.outputs.publish == 'true'
         working-directory: integrations/n8n/atomicmail
         run: |
           # @n8n/node-cli release (via `npm run release`) is required in CI:

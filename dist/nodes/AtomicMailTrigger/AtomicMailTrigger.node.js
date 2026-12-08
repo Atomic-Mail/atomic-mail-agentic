@@ -79,7 +79,7 @@ class AtomicMailTrigger {
                     type: 'string',
                     typeOptions: { password: true },
                     default: '',
-                    description: 'Paste an existing key or an expression from **Register**. Leave empty to use saved credentials or the connected credential.',
+                    description: 'Paste an existing key. Leave empty to use the key saved by **Register** or the connected credential.',
                 },
             ],
             usableAsTool: true,

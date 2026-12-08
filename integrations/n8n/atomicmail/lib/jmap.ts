@@ -1,4 +1,4 @@
-import type { AgentSession } from '../vendor/agentic-core/index.js';
+import type { IntegrationJmapSessionPort } from '../vendor/agentic-core/index.js';
 import {
 	DEFAULT_JMAP_USING,
 	readOpsFile,
@@ -9,12 +9,15 @@ export type JmapExecutionResult =
 	| { ok: true; status: number; body: unknown }
 	| { ok: false; status: number; body: unknown; message: string };
 
+/** An API-key `AgentSession`, or the OAuth connection from `./oauth`. */
+export type JmapSession = IntegrationJmapSessionPort & { readonly credentialDir: string };
+
 export type VarsParseResult =
 	| { ok: true; vars?: Record<string, string> }
 	| { ok: false; message: string };
 
 export async function executePreset(
-	session: AgentSession,
+	session: JmapSession,
 	opsFile: string,
 	vars?: Record<string, string>,
 	options: { dryRun?: boolean } = {},
@@ -49,7 +52,7 @@ export async function executePreset(
 }
 
 export async function executeOpsJson(
-	session: AgentSession,
+	session: JmapSession,
 	opsJson: string,
 	vars?: Record<string, string>,
 	dryRun?: boolean,

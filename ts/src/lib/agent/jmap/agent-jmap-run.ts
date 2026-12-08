@@ -180,6 +180,11 @@ export interface IntegrationJmapSessionPort {
   getBlobUploadLimitsForAccount(
     accountId: string,
   ): Promise<JmapBlobUploadLimits | null>;
+  /**
+   * Replaces the default `fetch` POST, for hosts that sign requests themselves
+   * (n8n's OAuth2 credential helper).
+   */
+  post?: typeof postJmap;
 }
 
 export interface RunJmapRequestInput {
@@ -232,7 +237,7 @@ export async function runJmapRequest(
       ...replyContextResolvers(async () =>
         fetchReplyContext(
           async (envelope) =>
-            postJmap(
+            (input.session.post ?? postJmap)(
               await input.session.getJmapPostUrl(),
               await input.session.getCapabilityToken(),
               envelope,
@@ -280,7 +285,7 @@ export async function runJmapRequest(
   }
 
   const capabilityJwt = await input.session.getCapabilityToken();
-  const { ok, status, bodyText } = await postJmap(
+  const { ok, status, bodyText } = await (input.session.post ?? postJmap)(
     jmapPostUrl,
     capabilityJwt,
     envelope,
@@ -305,7 +310,7 @@ async function fetchMailboxIdByRole(
     ],
   };
   const jmapPostUrl = await port.getJmapPostUrl();
-  const { ok, status, bodyText } = await postJmap(
+  const { ok, status, bodyText } = await (port.post ?? postJmap)(
     jmapPostUrl,
     capabilityJwt,
     envelope,

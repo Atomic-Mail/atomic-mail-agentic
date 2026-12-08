@@ -27,6 +27,14 @@ Or install the built package into n8n's custom nodes directory.
 
 ## Credentials
 
+Each node has an **Authentication** setting: **OAuth2** (default for new nodes) or **API Key**. Nodes added before 0.3.38 stay on **API Key**.
+
+### Atomic Mail OAuth2 API
+
+A person signs in once and authorizes n8n (authorization code with PKCE, no client secret). On n8n Cloud the credential works with the **Client ID** that is already filled in; a self-hosted n8n needs its own client. Steps: [Connect with OAuth2](https://docs.atomicmail.ai/n8n#connect-with-oauth).
+
+### Atomic Mail API
+
 Create an **Atomic Mail API** credential (optional):
 
 | Field | Required | Notes |
@@ -56,9 +64,9 @@ Credential test checks that the **Auth URL** is reachable — it does **not** va
 
 Polling trigger for new inbox messages. Default poll interval is **5 minutes** (configure on the node). Uses a `receivedAt` watermark in workflow static data (same strategy as the Activepieces piece).
 
-## Auth paths
+## API Key authentication
 
-Both paths are supported (Activepieces parity):
+Two ways to provide the key:
 
 1. **Register** action — runs PoW and stores the new API key in n8n workflow static data. Atomic Mail nodes in the same workflow with the same **Account namespace** then find the key on their own.
 2. **Credential API key** — connection key is honored in credential guards (no false "missing credentials" when a key is connected).

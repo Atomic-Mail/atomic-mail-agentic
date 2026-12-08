@@ -239,6 +239,11 @@ export interface IntegrationJmapSessionPort {
   getBlobUploadLimitsForAccount(
     accountId: string,
   ): Promise<JmapBlobUploadLimits | null>;
+  post?: (
+    jmapPostUrl: string,
+    capabilityJwt: string,
+    envelope: { using: string[]; methodCalls: unknown[] },
+  ) => Promise<{ ok: boolean; status: number; bodyText: string }>;
 }
 
 export interface RunJmapRequestInput {

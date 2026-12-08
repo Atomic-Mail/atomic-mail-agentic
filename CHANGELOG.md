@@ -3,7 +3,7 @@
 Notable changes to Atomic Mail Agentic. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com/).
 
-## [0.3.37] - Unreleased
+## [0.3.37] - 2026-12-08
 
 ### Changed
 

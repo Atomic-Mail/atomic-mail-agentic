@@ -122,15 +122,13 @@ Grants carry `mail.read` and/or `mail.send`, and can be revoked at any time from
 | `reply_to_message` | Reply in-thread by `message_id` (`body` and/or `html_body`; optional `from_name`, `reply_to`, base64 `attachments`) |
 | `list_agents` | The inboxes the signed-in account owns |
 | `search` / `fetch` | ChatGPT connector convention: `{ id, title, url }` results plus full-document fetch |
-| `run_preset` | Bundled JMAP flows by name (`list_inbox`, `list_sent`, `send_mail`, `reply`, attachment variants); supports `dry_run` |
-| `jmap_request` | Raw JMAP method-call batch (advanced; may be disabled by the operator — `run_preset` always works) |
 | `send_invite` / `update_invite` / `cancel_invite` | Meeting invitations by email with Yes / No / Maybe; see [Calendar](/calendar) |
 | `list_invites` / `respond_to_invite` | Guests' answers and invitations you received; answer one |
 | `help` | Built-in docs (topics: `overview`, `tools`, `agents`, `auth`, `advanced`, `troubleshooting`) |
 
-`send_email`, `reply_to_message` and the send presets file the sender's copy in
-the Sent mailbox and mark it `$sent` once submitted, so `read_inbox` lists
-received mail; use `run_preset` with `list_sent` to see what was sent.
+`send_email` and `reply_to_message` file the sender's copy in the Sent mailbox
+and mark it `$sent` once submitted, so `read_inbox` lists received mail only;
+use `search_messages` to find what was sent.
 
 On `send_email` and `reply_to_message`, `html_body` alone gets a plain-text part
 derived from it, so nothing goes out HTML-only. `from_name` is the display name
@@ -138,8 +136,8 @@ on From: the address is always the inbox's, so a name with `@`, `<` or `>` is
 refused. `reply_to` is where replies should go when not this inbox, never a
 recipient's own address (outbound spam filtering blocks that).
 
-`search_messages` is backed by a real full-text index, so `text`, `subject`, and
-`body` filters return matches rather than erroring.
+`search_messages` takes one free-text `query` and runs it against a real
+full-text index over the whole mailbox, Sent included.
 
 ## Choosing an inbox
 
@@ -168,6 +166,7 @@ in your prompts too.
 | Transport | Streamable HTTP, hosted | stdio, `npx` on your machine |
 | Auth | OAuth (Google / GitHub), or an inbox API key as a bearer token | Proof of work, fully autonomous |
 | `register` tool | None, inboxes are created in the dashboard | Yes |
+| Raw JMAP (`jmap_request`) | Not available, use the tools above | Yes |
 | Credentials on disk | None | `~/.atomicmail/` |
 | Revocation | Dashboard | Delete the credential files |
 
@@ -182,5 +181,5 @@ the [REST/PoW path](/rest-auth).
   { title: 'OAuth 2.0 for third-party apps', desc: 'The auth server behind browser connect', link: '/oauth' },
   { title: 'Local MCP server', desc: 'Run the same tools on your machine via npx', link: '/mcp' },
   { title: 'Using your own domain', desc: 'Custom domains and $INBOX resolution', link: '/custom-domains' },
-  { title: 'Raw JMAP requests', desc: 'The method shapes behind jmap_request', link: '/jmap' },
+  { title: 'Raw JMAP requests', desc: 'Call the JMAP API directly when the tools are not enough', link: '/jmap' },
 ]" />

@@ -1,0 +1,13 @@
+{
+  "name": "atomicmail-playwright-example",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "playwright test inbox.spec.js --workers=1"
+  },
+  "devDependencies": {
+    "@atomicmail/ai-sdk": "^0.3.37",
+    "@playwright/test": "^1.55.0",
+    "ai": "^7.0.0"
+  }
+}

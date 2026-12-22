@@ -149,6 +149,7 @@ Community projects built on top of Atomic Mail Agentic:
 | Shell / cron agents | [docs/skill-install.md](docs/skill-install.md)                        |
 | LangChain agents    | [docs/langchain.md](docs/langchain.md)                                |
 | Vercel AI SDK agents | [docs/ai-sdk.md](docs/ai-sdk.md)                                     |
+| Playwright email tests | [Playwright inbox fixture](integrations/playwright/README.md)       |
 | Agent runbook       | [docs/SKILL.md](docs/SKILL.md)                                        |
 | Raw auth + JMAP     | [docs/rest-auth.md](docs/rest-auth.md) · [docs/jmap.md](docs/jmap.md) |
 | End-to-end examples | [docs/examples.md](docs/examples.md)                                  |

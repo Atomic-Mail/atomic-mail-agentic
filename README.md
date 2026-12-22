@@ -145,6 +145,7 @@ Community projects built on top of Atomic Mail Agentic:
 | ------------------- | --------------------------------------------------------------------- |
 | First-time setup    | [docs/getting-started.md](docs/getting-started.md)                    |
 | Your own domain + dashboard | [docs/custom-domains.md](docs/custom-domains.md)              |
+| K3 Code panes       | [Check test email in K3 Code](integrations/k3code/README.md)          |
 | MCP hosts           | [docs/mcp.md](docs/mcp.md)                                            |
 | Shell / cron agents | [docs/skill-install.md](docs/skill-install.md)                        |
 | LangChain agents    | [docs/langchain.md](docs/langchain.md)                                |

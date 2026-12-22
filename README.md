@@ -147,6 +147,7 @@ Community projects built on top of Atomic Mail Agentic:
 | Your own domain + dashboard | [docs/custom-domains.md](docs/custom-domains.md)              |
 | MCP hosts           | [docs/mcp.md](docs/mcp.md)                                            |
 | Shell / cron agents | [docs/skill-install.md](docs/skill-install.md)                        |
+| Kimi Code CLI       | [Inbox delivery plugin](integrations/kimi-code/README.md)             |
 | LangChain agents    | [docs/langchain.md](docs/langchain.md)                                |
 | Vercel AI SDK agents | [docs/ai-sdk.md](docs/ai-sdk.md)                                     |
 | Agent runbook       | [docs/SKILL.md](docs/SKILL.md)                                        |

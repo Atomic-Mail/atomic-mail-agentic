@@ -17,6 +17,8 @@
 
 # Atomic Mail Agentic
 
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-atomic-mail-atomic-mail-agentic-7aaf9467/badge.svg)](https://www.tensorblock.co/mcp/servers/github-atomic-mail-atomic-mail-agentic-7aaf9467)
+
 **Give your agent a real inbox**
 
 <p align="center">

@@ -1,0 +1,4 @@
+smolagents[mcp]==1.26.1
+# MCPAdapt 0.1.20 imports streamablehttp_client, removed in MCP 2.
+mcpadapt==0.1.20
+mcp==1.30.0

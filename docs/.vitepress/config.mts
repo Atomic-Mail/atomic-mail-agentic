@@ -239,6 +239,7 @@ export default defineConfig({
           { text: "Zapier", link: "/zapier" },
           { text: "n8n", link: "/n8n" },
           { text: "Dify", link: "/dify" },
+          { text: "Hugging Face smolagents", link: "/smolagents" },
           { text: "LangChain", link: "/langchain" },
           { text: "Vercel AI SDK", link: "/ai-sdk" },
           { text: "Pydantic AI", link: "/pydantic-ai" },

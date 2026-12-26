@@ -241,6 +241,7 @@ export default defineConfig({
           { text: "Dify", link: "/dify" },
           { text: "LangChain", link: "/langchain" },
           { text: "Vercel AI SDK", link: "/ai-sdk" },
+          { text: "VS Code + GitHub Copilot", link: "/vscode" },
           { text: "Pydantic AI", link: "/pydantic-ai" },
           { text: "Agentic core (npm)", link: "/core" },
         ],

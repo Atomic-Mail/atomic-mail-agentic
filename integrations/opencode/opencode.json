@@ -1,0 +1,9 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "atomicmail": {
+      "type": "remote",
+      "url": "https://mcp.atomicmail.ai/mcp"
+    }
+  }
+}

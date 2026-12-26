@@ -236,6 +236,7 @@ export default defineConfig({
       {
         text: "Integrations",
         items: [
+          { text: "OpenCode", link: "/opencode" },
           { text: "Zapier", link: "/zapier" },
           { text: "n8n", link: "/n8n" },
           { text: "Dify", link: "/dify" },

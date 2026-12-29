@@ -1,0 +1,162 @@
+.am-invite {
+  --gold: #ffd574;
+  --ring: #62bbff;
+  --ink: #fafafa;
+  --muted: #bec1c8;
+  --over: #ffffff12;
+  display: inline-flex;
+  align-items: center;
+  font: 550 15px/1.2 UncutSans, "Uncut Sans", system-ui, sans-serif;
+  letter-spacing: -.012em;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.am-invite .am-star-link, .am-invite .am-star-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  border-radius: 9px;
+  cursor: pointer;
+  text-decoration: none;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: #ffd57420;
+}
+.am-invite svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.am-invite a svg:first-child {
+  color: var(--gold);
+  fill: none;
+}
+.am-invite { gap: 2px; }
+.am-inline {order: -1; margin-left: -9px;}
+.am-invite .am-star-link { padding: 0 11px; color: var(--ink); }
+.am-invite .am-star-close {
+  background: transparent;
+  border: 0;
+  width: 40px;
+  padding: 0;
+  color: var(--muted);
+}
+.am-invite .am-star-link:is(:hover,:focus-visible) {
+  background: #ffd5740f;
+  color: white;
+}
+.am-invite a:is(:hover,:focus-visible) svg:first-child {
+  fill: var(--gold);
+}
+.am-invite .am-star-close:hover { background: var(--over); color: var(--ink); }
+.am-invite :is(a,button):focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+@media (max-width: 454px) {
+  .am-invite { font-size: 14px; }
+  .am-invite .am-star-link { gap: 6px; padding: 0 8px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .am-invite { animation: am-in .18s ease-out; }
+  @keyframes am-in { from { opacity: 0; } to { opacity: 1; } }
+}
+.am-copy-sr {
+  position: absolute;
+  width: 1px; height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+/* Documentation. Only Quickstart's "Copy page" includes the invitation. */
+.vp-doc:has(.quickstart) .page-actions__btn:focus-visible {
+  outline: 2px solid var(--vp-c-brand-1);
+  outline-offset: 2px;
+}
+.vp-doc:has(.quickstart) .page-actions {
+  align-items: center;
+  min-height: 36px;
+  justify-content: space-between;
+  gap: 10px;
+}
+.vp-doc:has(.quickstart) .page-actions__btn { width: 113px; justify-content: center; }
+html:not(.dark) .vp-doc:has(.quickstart) .page-actions__btn.ok { color: #00733c; }
+.am-docpage { font-size: 14px; gap: 1px; }
+.vp-doc .am-docpage a.am-star-link {
+  color: var(--vp-c-text-1);
+  text-decoration: none;
+  padding: 0 8px;
+  min-height: 36px;
+  border-radius: 7px;
+  transition: none;
+  font-weight: 550;
+}
+.vp-doc .am-docpage .am-star-close { width: 36px; min-height: 36px; }
+.vp-doc .am-docpage .am-star-link svg:first-child { width: 16px; }
+.vp-doc .am-docpage a.am-star-link::after { display: none; }
+.vp-doc .am-docpage a.am-star-link:hover { background: #ffd57418; }
+html:not(.dark) .vp-doc .am-invite {
+  --gold: #995c00; --muted: #4a5363; --ring: #065eb6; --ink: #17191c; --over: #e4e6ec;
+}
+html:not(.dark) .vp-doc .am-docpage a.am-star-link:is(:hover, :focus-visible) {
+  background: #fff3d4;
+}
+@media(min-width: 768px) {
+  .vp-doc .page-actions.am-star-shown { flex-direction: row-reverse; }
+}
+@media(max-width: 767px) {
+  .vp-doc:has(.quickstart) .page-actions { min-height:40px; }
+  .vp-doc .am-docpage .am-star-close { width:40px; min-height:40px; }
+  .vp-doc .am-docpage a.am-star-link { min-height:40px; }
+  .vp-doc:has(.quickstart) .page-actions__btn,
+  .vp-doc:has(.quickstart) .page-actions__chevron { height:38px; }
+  .vp-doc .quickstart div[class*="language-"] pre code .nb {
+    display: inline-block;
+    vertical-align: top;
+    max-width: 100%;
+    text-indent: 0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    word-break: break-all;
+  }
+  .vp-doc .quickstart div[class*="language-"] pre code { min-width:0; width:100%; }
+}
+@media (max-width: 500px) {
+  .vp-doc .quickstart .steps .path-tabs__panel div[class*="language-"] { margin-left:-48px; }
+  .vp-doc .quickstart div[class*="language-"] pre { padding-right:38px; }
+  .vp-doc .quickstart div[class*="language-"] pre code { padding-left:14px; padding-right:0; font-size:13px; }
+  .vp-doc .quickstart div[class*="language-"] pre code .line { padding-left:0; text-indent:0; }
+}
+@media (max-width: 360px) {
+  .vp-doc .quickstart div[class*="language-"] pre code { font-size:12px; }
+
+}
+@media(max-width: 420px) {
+  .vp-doc:has(.quickstart) .page-actions__btn { width:99px; padding-inline:5px; gap:5px; }
+  .vp-doc:has(.quickstart) .page-actions { gap:2px; }
+  .vp-doc .am-docpage a.am-star-link { padding-inline: 3px; gap: 5px; }
+  .vp-doc .quickstart .path-tabs__bar { display:flex; max-width:100%; }
+  .vp-doc .quickstart .path-tabs__bar button { min-width:0; padding-inline:3px; }
+}
+@media(max-width: 369px) {
+  .vp-doc:has(.quickstart) .page-actions__btn { width:81px; padding-inline:3px; }
+  .vp-doc:has(.quickstart) .page-actions__btn svg { display:none; }
+  .vp-doc .am-docpage a.am-star-link { font-size:13px; padding-inline:2px; gap:4px; }
+  .vp-doc .am-docpage .am-star-close { width:36px; }
+  body:has(.vp-doc .quickstart) .VPNavBar .VPNavBarSearchButton .keys { display:none!important; }
+  body:has(.vp-doc .quickstart) .VPNavBar .VPNavBarSearchButton { width:38px!important; padding:0!important; justify-content:center!important; }
+
+  .vp-doc .quickstart .path-tabs__bar button { font-size:11px; letter-spacing:.03em; }
+}
+@media(max-width: 339px) {
+  .vp-doc .am-docpage .am-full-label { display:none; }
+}
+@media(max-width: 319px) {
+  .vp-doc:has(.quickstart) .page-actions {flex-wrap:wrap}
+}

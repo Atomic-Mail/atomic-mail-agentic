@@ -1,5 +1,8 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref } from "vue";
+import { onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { useRoute } from "vitepress";
+import { starEvent, starInvitation } from "../starInvite.js";
+import "../starInvite.css";
 
 /**
  * One "Copy page" button with a dropdown, in place of
@@ -7,6 +10,18 @@ import { onBeforeUnmount, onMounted, ref } from "vue";
  *   Copy page ▾  →  View as Markdown · Download .md · Open in ChatGPT · Open in Claude
  */
 const copied = ref(false);
+const failed = ref(false);
+const busy = ref(false);
+let timer: number | undefined;
+const invite = starInvitation();
+const route = useRoute();
+function clearFeedback() {
+  invite.hide();
+  copied.value = failed.value = false;
+  if (timer !== undefined) window.clearTimeout(timer);
+}
+watch(() => route.path, clearFeedback);
+onBeforeUnmount(clearFeedback);
 const open = ref(false);
 const root = ref<HTMLElement | null>(null);
 
@@ -22,18 +37,40 @@ function markdownUrl(): string {
 }
 
 async function markdownText(): Promise<string> {
-  return (await fetch(markdownUrl())).text();
+  const response = await fetch(markdownUrl());
+  if (!response.ok || response.headers.get("content-type")?.includes("text/html"))
+    throw new Error("Markdown unavailable");
+  const text = await response.text();
+  if (!text.trim()) throw new Error("Empty Markdown");
+  return text;
 }
 
-async function copyPage(e?: MouseEvent) {
-  // A mouse click leaves the button focused; drop that so no ring lingers.
-  // Keyboard activation reports detail === 0 and keeps its focus ring.
-  if (e && e.detail > 0) (e.currentTarget as HTMLElement | null)?.blur();
+async function copyPage(e: MouseEvent) {
+  const trigger = e.currentTarget as HTMLButtonElement;
+  if (busy.value) return;
+  const url = markdownUrl();
+  busy.value = true;
+  clearFeedback();
   try {
-    await navigator.clipboard.writeText(await markdownText());
+    const text = await markdownText();
+    if (!trigger.isConnected || url !== markdownUrl()) return;
+    await navigator.clipboard.writeText(text);
+    if (!trigger.isConnected || url !== markdownUrl()) return;
     copied.value = true;
-    window.setTimeout(() => (copied.value = false), 2000);
-  } catch {}
+  } catch {
+    if (!trigger.isConnected || url !== markdownUrl()) return;
+    failed.value = true;
+    return;
+  } finally {
+    busy.value = false;
+    if (trigger.isConnected) timer = window.setTimeout(() => {
+      copied.value = failed.value = false;
+    }, 2600);
+  }
+  if (trigger.closest(".vp-doc")?.querySelector(".quickstart")) {
+    starEvent("copy_success", "docs_page");
+    invite.show(trigger, "docs_page");
+  }
 }
 
 function viewMarkdown() {
@@ -70,13 +107,14 @@ onBeforeUnmount(() => document.removeEventListener("click", onDocClick));
 
 <template>
   <div ref="root" class="page-actions">
+    <span class="am-copy-sr" role="status" aria-live="polite">{{ copied ? "Page copied" : failed ? "Copy failed. Open View as Markdown from the menu to copy manually." : "" }}</span>
     <div class="page-actions__group">
-      <button type="button" class="page-actions__btn" :class="{ ok: copied }" @click="copyPage($event)">
+      <button type="button" class="page-actions__btn" :class="{ ok: copied }" :aria-busy="busy" @click="copyPage($event)">
         <svg v-if="!copied" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2" /><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" /></svg>
         <svg v-else class="page-actions__check" viewBox="0 0 10 8" fill="currentColor" shape-rendering="crispEdges" aria-hidden="true"><rect x="9" y="0" width="1" height="1" /><rect x="8" y="1" width="1" height="1" /><rect x="9" y="1" width="1" height="1" /><rect x="7" y="2" width="1" height="1" /><rect x="8" y="2" width="1" height="1" /><rect x="0" y="3" width="1" height="1" /><rect x="6" y="3" width="1" height="1" /><rect x="7" y="3" width="1" height="1" /><rect x="0" y="4" width="1" height="1" /><rect x="1" y="4" width="1" height="1" /><rect x="5" y="4" width="1" height="1" /><rect x="6" y="4" width="1" height="1" /><rect x="1" y="5" width="1" height="1" /><rect x="2" y="5" width="1" height="1" /><rect x="4" y="5" width="1" height="1" /><rect x="5" y="5" width="1" height="1" /><rect x="2" y="6" width="1" height="1" /><rect x="3" y="6" width="1" height="1" /><rect x="4" y="6" width="1" height="1" /><rect x="3" y="7" width="1" height="1" /></svg>
-        <span>{{ copied ? "Copied" : "Copy page" }}</span>
+        <span>{{ failed ? "Try again" : copied ? "Copied" : "Copy page" }}</span>
       </button>
-      <button type="button" class="page-actions__chevron" :aria-expanded="open" aria-label="More ways to use this page" @click.stop="open = !open">
+      <button type="button" class="page-actions__chevron" :aria-expanded="open" aria-label="More ways to use this page" @click.stop="invite.hide(); open = !open">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
       </button>
       <div v-if="open" class="page-actions__menu" role="menu">

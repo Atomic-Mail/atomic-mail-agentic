@@ -1,5 +1,8 @@
 // Shared with the home page embed. One boolean preference, no user or account ID.
 const key = 'am_star_copy_v1'
+const day = 24 * 60 * 60
+const viewedLifetime = 7 * day
+const actionLifetime = 365 * day
 const sites = ['atomicmail.ai', 'www.atomicmail.ai', 'docs.atomicmail.ai']
 const repo = 'https://github.com/Atomic-Mail/atomic-mail-agentic'
 const star = '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="m12 2.4 2.91 6.09 6.73.92-4.9 4.68 1.2 6.65L12 17.5l-5.94 3.24 1.2-6.65-4.9-4.68 6.73-.92Z"/></svg>'
@@ -16,10 +19,10 @@ function seen() {
   catch { return true }
 }
 
-function remember() {
+function remember(maxAge) {
   try {
     const scope = sites.includes(location.hostname) ? '; Domain=atomicmail.ai; Secure' : ''
-    document.cookie = key + '=1; Path=/; Max-Age=31536000; SameSite=Lax' + scope
+    document.cookie = key + '=1; Path=/; Max-Age=' + maxAge + '; SameSite=Lax' + scope
     return seen()
   } catch { return false }
 }
@@ -64,7 +67,7 @@ export function starInvitation() {
     }
     function record() {
       if (viewed) return true
-      if (seen() || !remember()) { dispose(); return false }
+      if (seen() || !remember(viewedLifetime)) { dispose(); return false }
       viewed = true
       node.style.visibility = ''
       observer.disconnect()
@@ -78,8 +81,13 @@ export function starInvitation() {
       inView = entry.intersectionRatio >= 0.5
       check()
     }, { threshold: 0.5 })
+    function respond(action) {
+      if (!record()) return
+      remember(actionLifetime)
+      starEvent(action, placement)
+    }
     function dismissPrompt() {
-      if (record()) starEvent('dismiss', placement)
+      respond('dismiss')
       dispose()
     }
     function onKey(e) {
@@ -88,7 +96,7 @@ export function starInvitation() {
     }
     function activate(e) {
       if (e.type === 'auxclick' && e.button !== 1) return
-      if (record()) starEvent('click', placement)
+      respond('click')
       setTimeout(dispose, 0)
     }
     function resume() {

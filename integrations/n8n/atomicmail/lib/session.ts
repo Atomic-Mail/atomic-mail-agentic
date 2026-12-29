@@ -20,6 +20,41 @@ export async function scopeDigest(identity: string): Promise<string> {
 	return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
+// Explicit connections already have an owner in n8n's credential store.
+// Keep their derived bearer tokens out of serialized workflow static data.
+const sessionCache = new Map<string, { started: number; data: IDataObject }>();
+const temporaryWorkflows = new WeakMap<IDataObject, number>();
+let nextWorkflow = 0;
+
+async function explicitSessionStore(
+	data: IDataObject,
+	workflowId: string | undefined,
+	accountId: string,
+	env: IntegrationEnv,
+	apiKey: string,
+) {
+	// Unsaved editors have no workflow ID. Never share their cache by default.
+	if (!workflowId && !temporaryWorkflows.has(data)) temporaryWorkflows.set(data, ++nextWorkflow);
+	const workflow = workflowId || temporaryWorkflows.get(data);
+	const scope = await scopeDigest(
+		JSON.stringify([workflow, accountId, env.authUrl, env.apiUrl, apiKey]),
+	);
+	const now = Date.now();
+	for (const [key, value] of sessionCache) {
+		if (now < value.started || now - value.started >= 15 * 60_000) sessionCache.delete(key);
+	}
+	let entry = sessionCache.get(scope);
+	if (!entry) {
+		if (sessionCache.size >= 256) {
+			const oldest = sessionCache.keys().next().value;
+			if (oldest !== undefined) sessionCache.delete(oldest);
+		}
+		entry = { started: now, data: {} };
+		sessionCache.set(scope, entry);
+	}
+	return createN8nCredentialStore(n8nStaticDataBackend(entry.data), 'session');
+}
+
 /**
  * Non-secret fields forwarded through multi-step workflows (Register → List → Send).
  * The API key is never copied into output items.
@@ -45,16 +80,6 @@ export async function hasStoredCredentials(
 	const store = createN8nCredentialStore(n8nStaticDataBackend(staticData), accountId);
 	const loaded = await store.load();
 	return Boolean(loaded.credentials?.apiKey);
-}
-
-/** Inbox address saved by **Register** for this account namespace, if any. */
-export async function loadStoredInbox(
-	staticData: IDataObject,
-	accountId: string,
-): Promise<string | undefined> {
-	const store = createN8nCredentialStore(n8nStaticDataBackend(staticData), accountId);
-	const loaded = await store.load();
-	return optionalTrimmedString(loaded.credentials?.inboxId);
 }
 
 export interface AtomicMailCredentialFields {
@@ -135,6 +160,7 @@ export async function createSession(
 	options: {
 		credentials?: AtomicMailCredentialFields;
 		inlineApiKey?: string;
+		workflowId?: string;
 	} = {},
 ): Promise<AgentSession> {
 	const backend = n8nStaticDataBackend(staticData);
@@ -150,12 +176,10 @@ export async function createSession(
 		const saved = (await store.load()).credentials;
 		if (
 			saved?.apiKey !== apiKey ||
-			(env.authUrl && saved.authUrl !== env.authUrl) ||
-			(env.apiUrl && saved.apiUrl !== env.apiUrl)
+			saved.authUrl !== (env.authUrl ?? 'https://auth.atomicmail.ai') ||
+			saved.apiUrl !== (env.apiUrl ?? 'https://api.atomicmail.ai')
 		) {
-			const identity = JSON.stringify([accountId, env.authUrl, env.apiUrl, apiKey]);
-			const scope = await scopeDigest(identity);
-			selected = createN8nCredentialStore(backend, 'explicit:' + scope);
+			selected = await explicitSessionStore(staticData, options.workflowId, accountId, env, apiKey);
 		}
 	}
 	return createAgentSession({
@@ -173,6 +197,7 @@ export async function resolveSessionForExecute(
 	inlineApiKey: unknown,
 	requireStored = true,
 	itemJson?: IDataObject,
+	workflowId?: string,
 ): Promise<AgentSession> {
 	const mergedApiKey =
 		optionalTrimmedString(inlineApiKey) ??
@@ -186,5 +211,6 @@ export async function resolveSessionForExecute(
 	return createSession(staticData, accountId, {
 		credentials,
 		inlineApiKey: mergedApiKey,
+		workflowId,
 	});
 }

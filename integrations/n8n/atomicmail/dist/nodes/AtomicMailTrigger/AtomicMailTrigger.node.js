@@ -169,7 +169,7 @@ class AtomicMailTrigger {
         };
     }
     async poll() {
-        var _a;
+        var _a, _b;
         const nodeStaticData = this.getWorkflowStaticData('node');
         const credentialStaticData = this.getWorkflowStaticData('global');
         const now = Date.now();
@@ -183,7 +183,7 @@ class AtomicMailTrigger {
         try {
             const session = oauth
                 ? await (0, oauth_1.createOAuthSession)(this, this.getNodeParameter('inbox', ''))
-                : await (0, session_1.resolveSessionForExecute)(credentialStaticData, accountId, credentials, inlineApiKey, true);
+                : await (0, session_1.resolveSessionForExecute)(credentialStaticData, accountId, credentials, inlineApiKey, true, undefined, (_a = this.getWorkflow) === null || _a === void 0 ? void 0 : _a.call(this).id);
             const scope = (oauth ? 'oauth:' : 'api:') + (await session.getPrimaryMailAccountId());
             const sameInbox = nodeStaticData.pollInbox === scope || (!oauth && !nodeStaticData.pollInbox);
             const activationKey = 'atomicMailTriggerStart:' + this.getNode().id;
@@ -201,7 +201,7 @@ class AtomicMailTrigger {
                 seed.at <= now
                 ? seed.at
                 : undefined;
-            const old = (_a = saved !== null && saved !== void 0 ? saved : initial) !== null && _a !== void 0 ? _a : now;
+            const old = (_b = saved !== null && saved !== void 0 ? saved : initial) !== null && _b !== void 0 ? _b : now;
             const activatedAt = sameInbox && typeof nodeStaticData.pollStartedMs === 'number'
                 ? nodeStaticData.pollStartedMs
                 : old;

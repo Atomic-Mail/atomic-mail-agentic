@@ -17,6 +17,14 @@ test('Quickstart invites only after a confirmed page copy', async t => {
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH })
   t.after(() => browser.close())
   const page = await browser.newPage()
+  async function checkLifetime(days) {
+    const cookies = (await page.context().cookies()).filter(c => c.name === 'am_star_copy_v1')
+    assert.equal(cookies.length, 1)
+    const [cookie] = cookies
+    assert.equal(cookie.domain, '.atomicmail.ai')
+    assert.equal(cookie.secure, true)
+    assert.ok(Math.abs(cookie.expires - Date.now() / 1000 - days * 86400) < 10)
+  }
   page.setDefaultTimeout(5000)
   await page.context().route('**/*', route => {
     const url = new URL(route.request().url())
@@ -48,9 +56,11 @@ test('Quickstart invites only after a confirmed page copy', async t => {
   assert.equal(await page.locator(invitation).count(), 0)
   await page.locator(pageCopy).click()
   await page.locator(invitation).waitFor()
+  await checkLifetime(7)
   assert.equal(await page.evaluate(() => window.writes[1]), await readFile(resolve(dist, 'index.md'), 'utf8'))
   assert.equal(await page.locator(invitation).getAttribute('href'), 'https://github.com/Atomic-Mail/atomic-mail-agentic')
   await page.locator('.am-star-close').click()
+  await checkLifetime(365)
   await page.locator(pageCopy).click()
   await page.waitForFunction(() => window.writes.length === 3)
   assert.equal(await page.locator(invitation).count(), 0)
@@ -62,4 +72,11 @@ test('Quickstart invites only after a confirmed page copy', async t => {
       ['github_star_dismiss', 'docs_page'],
       ['github_star_copy_success', 'docs_page']
     ])
+  await page.context().clearCookies()
+  await page.locator(pageCopy).click()
+  await page.locator(invitation).waitFor()
+  await checkLifetime(7)
+  await page.locator(invitation).evaluate(link => link.addEventListener('click', e => e.preventDefault()))
+  await page.locator(invitation).click()
+  await checkLifetime(365)
 })

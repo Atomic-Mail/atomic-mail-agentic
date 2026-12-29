@@ -62,7 +62,7 @@ Credential test checks that the **Auth URL** is reachable — it does **not** va
 
 ### Atomic Mail Trigger
 
-Polling trigger for new inbox messages. Default poll interval is **5 minutes** (configure on the node). Uses a `receivedAt` watermark in workflow static data (same strategy as the Activepieces piece).
+Configure the schedule in n8n’s built-in **Poll Times** on **Atomic Mail Trigger**. New triggers default to **Every Minute**. For a five-minute interval, set it explicitly in **Poll Times**. Manual tests preview the newest message without changing the saved position. Scheduled runs skip existing mail on activation and track message IDs to avoid duplicates.
 
 ## API Key authentication
 
@@ -71,7 +71,7 @@ Two ways to provide the key:
 1. **Register** action — runs PoW and stores the new API key in n8n workflow static data. Atomic Mail nodes in the same workflow with the same **Account namespace** then find the key on their own.
 2. **Credential API key** — connection key is honored in credential guards (no false "missing credentials" when a key is connected).
 
-The API key is never written to node output. **Register** returns `inbox` and `accountId` only.
+**Register** returns `inbox`, `accountId` and a `_next` hint. The API key stays in workflow static data.
 
 n8n saves workflow static data only when an active workflow is started by its trigger. In a manual test run **Register** therefore stops with an explanation instead of creating an inbox whose key would be lost. To build and test a workflow by hand, create the inbox in the [dashboard](https://dashboard.atomicmail.ai) and put its API key in an **Atomic Mail API** credential.
 
@@ -118,5 +118,18 @@ Releases are published by GitHub Actions with npm provenance. The `version` in t
 
 ## Links
 
-- [Monorepo n8n guide](../../../docs/n8n.md)
+- [Atomic Mail n8n guide](https://docs.atomicmail.ai/n8n)
 - [Atomic Mail agentic clients](https://github.com/Atomic-Mail/atomic-mail-agentic)
+
+
+## Offline regression tests
+
+After `npm ci` and `npm run build`, run these from the package directory.
+
+```sh
+node scripts/test-auth.cjs
+node scripts/test-scope.cjs
+node scripts/test-trigger.cjs
+```
+
+The tests use synthetic mail and stubbed HTTP responses. They cover API keys, OAuth, inbox selection, failed submissions, pagination and cursor recovery. Switching an explicit API key or endpoint starts a separate cached session. The first run after upgrading may need to obtain a new session.

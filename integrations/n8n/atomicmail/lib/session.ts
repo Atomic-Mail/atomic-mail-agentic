@@ -10,6 +10,16 @@ import {
 
 import { isHttpUrl, optionalTrimmedString } from './props';
 
+// n8n runs on Node with Web Crypto. The package does not include DOM types.
+declare const crypto: {
+	subtle: { digest(algorithm: 'SHA-256', data: Uint8Array): Promise<ArrayBuffer> };
+};
+
+export async function scopeDigest(identity: string): Promise<string> {
+	const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(identity));
+	return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
 /**
  * Non-secret fields forwarded through multi-step workflows (Register → List → Send).
  * The API key is never copied into output items.
@@ -53,9 +63,7 @@ export interface AtomicMailCredentialFields {
 	apiUrl?: string;
 }
 
-export function authEnvFromCredentials(
-	credentials?: AtomicMailCredentialFields,
-): IntegrationEnv {
+export function authEnvFromCredentials(credentials?: AtomicMailCredentialFields): IntegrationEnv {
 	const env: IntegrationEnv = {};
 	const authUrl = optionalTrimmedString(credentials?.authUrl);
 	const apiUrl = optionalTrimmedString(credentials?.apiUrl);
@@ -133,11 +141,25 @@ export async function createSession(
 	const store = createN8nCredentialStore(backend, accountId);
 	const env = authEnvFromCredentials(options.credentials);
 	const apiKey =
-		optionalTrimmedString(options.inlineApiKey) ??
-		apiKeyFromCredentials(options.credentials);
+		optionalTrimmedString(options.inlineApiKey) ?? apiKeyFromCredentials(options.credentials);
 
+	// Registered inboxes own the original namespace. An explicit key for
+	// another inbox must never reuse that inbox's valid JWTs or endpoints.
+	let selected = store;
+	if (apiKey) {
+		const saved = (await store.load()).credentials;
+		if (
+			saved?.apiKey !== apiKey ||
+			(env.authUrl && saved.authUrl !== env.authUrl) ||
+			(env.apiUrl && saved.apiUrl !== env.apiUrl)
+		) {
+			const identity = JSON.stringify([accountId, env.authUrl, env.apiUrl, apiKey]);
+			const scope = await scopeDigest(identity);
+			selected = createN8nCredentialStore(backend, 'explicit:' + scope);
+		}
+	}
 	return createAgentSession({
-		store,
+		store: selected,
 		env,
 		apiKey,
 		credentialDir: `n8n://account/${accountId}`,

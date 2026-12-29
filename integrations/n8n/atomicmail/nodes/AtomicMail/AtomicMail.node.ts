@@ -26,7 +26,6 @@ import {
 } from '../../lib/jmap';
 import {
 	createOAuthSession,
-	jmapSetErrorMessage,
 	oauthErrorMessage,
 	oauthInboxOptions,
 } from '../../lib/oauth';
@@ -613,10 +612,6 @@ export class AtomicMail implements INodeType {
 						),
 						oauth,
 					);
-					const sendError = oauth ? jmapSetErrorMessage(result.body) : undefined;
-					if (sendError) {
-						throw new NodeOperationError(this.getNode(), sendError, { itemIndex });
-					}
 					returnData.push({
 						json: {
 							...authPassthrough(itemJson),
@@ -641,10 +636,6 @@ export class AtomicMail implements INodeType {
 						}),
 						oauth,
 					);
-					const replyError = oauth ? jmapSetErrorMessage(result.body) : undefined;
-					if (replyError) {
-						throw new NodeOperationError(this.getNode(), replyError, { itemIndex });
-					}
 					returnData.push({
 						json: {
 							...authPassthrough(itemJson),

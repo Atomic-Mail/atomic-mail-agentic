@@ -78,7 +78,7 @@ function presetError(opsFile: string, body: unknown): string | undefined {
 					return (
 						'Recipient #' +
 						position +
-						' previously failed with 5.1.1 (mailbox not found). No message was sent. Delivery to this address is paused for 24 hours after the failure. Do not retry. Verify and correct the address or remove it before sending.'
+						' previously failed with 5.1.1 (mailbox not found). No message was sent. Delivery to this address is paused for up to 24 hours after the failure. Do not retry. Verify and correct the address or remove it before sending.'
 					);
 				}
 			}

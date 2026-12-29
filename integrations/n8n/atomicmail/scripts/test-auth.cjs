@@ -337,7 +337,7 @@ for (const kind of ['oauth', 'api']) {
 	}
 	test(kind + ' 5.1.1 preserves the index without echoing secret or arbitrary text', async () => {
 		const warning =
-			'Recipient #12 previously failed with 5.1.1 (mailbox not found). No message was sent. Delivery to this address is paused for 24 hours after the failure. Do not retry. Verify and correct the address or remove it before sending.';
+			'Recipient #12 previously failed with 5.1.1 (mailbox not found). No message was sent. Delivery to this address is paused for up to 24 hours after the failure. Do not retry. Verify and correct the address or remove it before sending.';
 		const h = await harness({
 			kind,
 			fail: {

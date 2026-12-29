@@ -224,6 +224,8 @@ export class AtomicMailTrigger implements INodeType {
 						credentials,
 						inlineApiKey,
 						true,
+						undefined,
+						this.getWorkflow?.().id,
 					);
 			const scope = (oauth ? 'oauth:' : 'api:') + (await session.getPrimaryMailAccountId());
 			const sameInbox = nodeStaticData.pollInbox === scope || (!oauth && !nodeStaticData.pollInbox);

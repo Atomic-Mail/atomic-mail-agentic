@@ -69,7 +69,7 @@ Configure the schedule in n8n’s built-in **Poll Times** on **Atomic Mail Trigg
 Two ways to provide the key:
 
 1. **Register** action — runs PoW and stores the new API key in n8n workflow static data. Atomic Mail nodes in the same workflow with the same **Account namespace** then find the key on their own.
-2. **Credential API key** — connection key is honored in credential guards (no false "missing credentials" when a key is connected).
+2. **Credential API key** — use an n8n credential for an existing key. Unless the key and both endpoints match a registered inbox in this namespace, the worker reuses the session only in memory for up to 15 minutes. It drops expired entries at the next lookup. Another worker or a restart may require a new session. Register retains its existing saved state.
 
 **Register** returns `inbox`, `accountId` and a `_next` hint. The API key stays in workflow static data.
 

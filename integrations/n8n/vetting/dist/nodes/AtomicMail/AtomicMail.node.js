@@ -388,7 +388,7 @@ class AtomicMail {
         };
     }
     async execute() {
-        var _a, _b, _c;
+        var _a, _b, _c, _d, _e, _f;
         const items = this.getInputData();
         const returnData = [];
         for (let itemIndex = 0; itemIndex < items.length; itemIndex++) {
@@ -419,15 +419,14 @@ class AtomicMail {
                     : this.getNodeParameter('apiKey', itemIndex, '');
                 if (resource === 'account' && operation === 'ensureRegistered') {
                     if (await (0, session_1.hasStoredCredentials)(staticData, accountId)) {
-                        const storedInbox = await (0, session_1.loadStoredInbox)(staticData, accountId);
-                        const session = await (0, session_1.resolveSessionForExecute)(staticData, accountId, credentials, inlineApiKey, false, itemJson);
+                        const session = await (0, session_1.resolveSessionForExecute)(staticData, accountId, credentials, inlineApiKey, false, itemJson, (_b = this.getWorkflow) === null || _b === void 0 ? void 0 : _b.call(this).id);
                         const accountIdResolved = await session.getPrimaryMailAccountId();
                         returnData.push({
                             json: {
                                 ...(0, session_1.authPassthrough)(itemJson),
                                 skipped: true,
                                 idempotent: true,
-                                inbox: (_b = storedInbox !== null && storedInbox !== void 0 ? storedInbox : session.currentInboxId) !== null && _b !== void 0 ? _b : '',
+                                inbox: (_c = session.currentInboxId) !== null && _c !== void 0 ? _c : '',
                                 accountId: accountIdResolved,
                             },
                             pairedItem: { item: itemIndex },
@@ -439,7 +438,7 @@ class AtomicMail {
                     (operation === 'register' || operation === 'ensureRegistered')) {
                     const username = (0, props_1.requiredString)(this.getNodeParameter('username', itemIndex), 'username');
                     const forced = this.getNodeParameter('forced', itemIndex, false);
-                    const session = await (0, session_1.resolveSessionForExecute)(staticData, accountId, credentials, inlineApiKey, false, itemJson);
+                    const session = await (0, session_1.resolveSessionForExecute)(staticData, accountId, credentials, inlineApiKey, false, itemJson, (_d = this.getWorkflow) === null || _d === void 0 ? void 0 : _d.call(this).id);
                     if (this.getMode() === 'manual' && (!session.hasApiKey || forced)) {
                         throw new n8n_workflow_1.NodeOperationError(this.getNode(), MANUAL_REGISTER_MESSAGE, {
                             itemIndex,
@@ -461,7 +460,7 @@ class AtomicMail {
                 }
                 const session = oauth
                     ? await (0, oauth_1.createOAuthSession)(this, this.getNodeParameter('inbox', itemIndex, ''))
-                    : await (0, session_1.resolveSessionForExecute)(staticData, accountId, credentials, inlineApiKey, true, itemJson);
+                    : await (0, session_1.resolveSessionForExecute)(staticData, accountId, credentials, inlineApiKey, true, itemJson, (_e = this.getWorkflow) === null || _e === void 0 ? void 0 : _e.call(this).id);
                 if (resource === 'inbox' && operation === 'list') {
                     const result = unwrapJmapResult(this, itemIndex, await (0, jmap_1.executePreset)(session, 'list_inbox.json'), oauth);
                     returnData.push({
@@ -493,7 +492,7 @@ class AtomicMail {
                         TO: to,
                         SUBJECT: subject,
                         BODY: body,
-                        ...((_c = attachmentResult.vars) !== null && _c !== void 0 ? _c : {}),
+                        ...((_f = attachmentResult.vars) !== null && _f !== void 0 ? _f : {}),
                     };
                     const result = unwrapJmapResult(this, itemIndex, await (0, jmap_1.executePreset)(session, attachmentResult.vars
                         ? 'send_mail_blob_attachment.json'

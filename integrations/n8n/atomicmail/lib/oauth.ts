@@ -25,6 +25,7 @@ type OAuthRequestContext = OAuthExecuteContext | ILoadOptionsFunctions;
 export interface OAuthInbox {
 	accountId: string;
 	inboxId: string;
+	email?: string;
 }
 
 /**
@@ -49,7 +50,11 @@ export async function listOAuthInboxes(ctx: OAuthRequestContext): Promise<OAuthI
 		const row = entry as IDataObject;
 		const accountId = optionalTrimmedString(row.accountId);
 		if (!accountId || !UUID_RE.test(accountId)) continue;
-		out.push({ accountId, inboxId: optionalTrimmedString(row.inboxId) ?? '' });
+		out.push({
+			accountId,
+			inboxId: optionalTrimmedString(row.inboxId) ?? '',
+			email: optionalTrimmedString(row.email),
+		});
 	}
 	return out;
 }
@@ -59,7 +64,11 @@ export async function oauthInboxOptions(
 ): Promise<INodePropertyOptions[]> {
 	const inboxes = await listOAuthInboxes(ctx);
 	return inboxes.map((inbox) => ({
-		name: inbox.inboxId ? `${inbox.inboxId} (${inbox.accountId})` : inbox.accountId,
+		name: inbox.email
+			? `${inbox.email} (${inbox.accountId})`
+			: inbox.inboxId
+				? `${inbox.inboxId} (${inbox.accountId})`
+				: inbox.accountId,
 		value: inbox.accountId,
 	}));
 }
@@ -109,9 +118,9 @@ export async function createOAuthSession(
 	configuredInbox: unknown,
 ): Promise<JmapSession> {
 	const inbox = pickInbox(await listOAuthInboxes(ctx), configuredInbox);
-	const address = inbox.inboxId.includes('@')
-		? inbox.inboxId
-		: `${inbox.inboxId}@${DEFAULT_INBOX_DOMAIN}`;
+	const address =
+		inbox.email ??
+		(inbox.inboxId.includes('@') ? inbox.inboxId : `${inbox.inboxId}@${DEFAULT_INBOX_DOMAIN}`);
 
 	return {
 		apiUrl: API_BASE_URL,
@@ -156,9 +165,7 @@ export async function createOAuthSession(
 }
 
 /** Plain explanation for the HTTP errors specific to OAuth connections. */
-export function oauthErrorMessage(
-	result: Extract<JmapExecutionResult, { ok: false }>,
-): string {
+export function oauthErrorMessage(result: Extract<JmapExecutionResult, { ok: false }>): string {
 	const error =
 		result.body && typeof result.body === 'object'
 			? optionalTrimmedString((result.body as IDataObject).error)
@@ -177,28 +184,4 @@ export function oauthErrorMessage(
 		);
 	}
 	return result.message;
-}
-
-/**
- * JMAP reports a rejected send inside an HTTP 200, as notCreated or
- * notSubmitted. Returns a message when the response contains one.
- */
-export function jmapSetErrorMessage(body: unknown): string | undefined {
-	const methodResponses = (body as { methodResponses?: unknown[] } | undefined)?.methodResponses;
-	if (!Array.isArray(methodResponses)) return undefined;
-	for (const entry of methodResponses) {
-		if (!Array.isArray(entry) || entry.length < 2) continue;
-		if (entry[0] === 'error') {
-			return `JMAP request failed: ${JSON.stringify(entry[1])}`;
-		}
-		const payload = entry[1] as IDataObject | undefined;
-		if (!payload || typeof payload !== 'object') continue;
-		for (const key of ['notCreated', 'notUpdated']) {
-			const failures = payload[key];
-			if (failures && typeof failures === 'object' && Object.keys(failures).length > 0) {
-				return `JMAP ${String(entry[0])} reported ${key}: ${JSON.stringify(failures)}`;
-			}
-		}
-	}
-	return undefined;
 }

@@ -3,32 +3,45 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.AtomicMailTrigger = void 0;
 const n8n_workflow_1 = require("n8n-workflow");
 const jmap_1 = require("../../lib/jmap");
+const index_js_1 = require("../../vendor/agentic-core/index.js");
 const oauth_1 = require("../../lib/oauth");
 const session_1 = require("../../lib/session");
 const props_1 = require("../../lib/props");
-function extractEmails(body) {
-    if (!body || typeof body !== 'object')
-        return [];
-    const methodResponses = body.methodResponses;
-    if (!Array.isArray(methodResponses))
-        return [];
-    for (const entry of methodResponses) {
-        if (!Array.isArray(entry) || entry.length < 2)
-            continue;
-        const payload = entry[1];
-        if (payload &&
-            typeof payload === 'object' &&
-            Array.isArray(payload.list)) {
-            return payload.list;
+const PAGE_SIZE = 50;
+const MAX_PAGES = 100;
+const OVERLAP_MS = 5 * 60 * 1000;
+function readPage(body) {
+    var _a, _b, _c, _d;
+    const methods = body === null || body === void 0 ? void 0 : body.methodResponses;
+    if (!Array.isArray(methods))
+        throw new n8n_workflow_1.ApplicationError('Invalid JMAP response. Expected methodResponses.');
+    for (const entry of methods) {
+        if (Array.isArray(entry) && entry[0] === 'error') {
+            throw new n8n_workflow_1.ApplicationError('JMAP inbox query failed (' + String((_b = (_a = entry[1]) === null || _a === void 0 ? void 0 : _a.type) !== null && _b !== void 0 ? _b : 'unknown') + ').');
         }
     }
-    return [];
-}
-function receivedMs(value) {
-    if (!value)
-        return 0;
-    const ms = Date.parse(value);
-    return Number.isFinite(ms) ? ms : 0;
+    const [query, get] = methods;
+    if (!Array.isArray(query) ||
+        query[0] !== 'Email/query' ||
+        !Array.isArray((_c = query[1]) === null || _c === void 0 ? void 0 : _c.ids) ||
+        !Array.isArray(get) ||
+        get[0] !== 'Email/get' ||
+        !Array.isArray((_d = get[1]) === null || _d === void 0 ? void 0 : _d.list)) {
+        throw new n8n_workflow_1.ApplicationError('Invalid JMAP inbox response. Expected Email/query and Email/get.');
+    }
+    const rows = get[1].list;
+    const ids = new Set(query[1].ids);
+    if (rows.length !== query[1].ids.length ||
+        new Set(rows.map((row) => row === null || row === void 0 ? void 0 : row.id)).size !== ids.size ||
+        rows.some((row) => !row ||
+            typeof row.id !== 'string' ||
+            !row.id ||
+            !ids.has(row.id) ||
+            typeof row.receivedAt !== 'string' ||
+            !Number.isFinite(Date.parse(row.receivedAt)))) {
+        throw new n8n_workflow_1.ApplicationError('Incomplete JMAP inbox page. The next poll will retry.');
+    }
+    return { rows, queryState: query[1].queryState };
 }
 class AtomicMailTrigger {
     constructor() {
@@ -42,7 +55,7 @@ class AtomicMailTrigger {
             group: ['trigger'],
             version: [1, 1.1],
             subtitle: '={{$parameter["authentication"] === "oAuth2" ? "OAuth2" : $parameter["accountId"] || "default"}}',
-            description: 'Polls your Atomic Mail inbox on a schedule (default ~5 minutes) and starts the workflow when new mail arrives',
+            description: 'Polls your Atomic Mail inbox at the configured Poll Times and starts the workflow when new mail arrives',
             defaults: {
                 name: 'Atomic Mail Trigger',
             },
@@ -124,17 +137,6 @@ class AtomicMailTrigger {
                     },
                 },
                 {
-                    displayName: 'Poll Interval (Minutes)',
-                    name: 'pollIntervalMinutes',
-                    type: 'number',
-                    default: 5,
-                    typeOptions: {
-                        minValue: 1,
-                        maxValue: 1440,
-                    },
-                    description: 'How often n8n should poll for new inbox messages when this workflow is active (default 5)',
-                },
-                {
                     displayName: 'Account Namespace',
                     name: 'accountId',
                     type: 'string',
@@ -167,13 +169,11 @@ class AtomicMailTrigger {
         };
     }
     async poll() {
+        var _a;
         const nodeStaticData = this.getWorkflowStaticData('node');
         const credentialStaticData = this.getWorkflowStaticData('global');
-        let lastPollMs = nodeStaticData.lastPollMs;
-        if (typeof lastPollMs !== 'number' || !Number.isFinite(lastPollMs)) {
-            lastPollMs = Date.now();
-            nodeStaticData.lastPollMs = lastPollMs;
-        }
+        const now = Date.now();
+        const manual = this.getMode() === 'manual';
         const oauth = this.getNodeParameter('authentication', 'apiKey') === 'oAuth2';
         const accountId = (0, props_1.normalizeAccountId)(this.getNodeParameter('accountId', 'default'));
         const inlineApiKey = oauth ? '' : this.getNodeParameter('apiKey', '');
@@ -184,28 +184,94 @@ class AtomicMailTrigger {
             const session = oauth
                 ? await (0, oauth_1.createOAuthSession)(this, this.getNodeParameter('inbox', ''))
                 : await (0, session_1.resolveSessionForExecute)(credentialStaticData, accountId, credentials, inlineApiKey, true);
-            const result = await (0, jmap_1.executePreset)(session, 'list_inbox.json');
-            if (!result.ok) {
-                throw new n8n_workflow_1.NodeOperationError(this.getNode(), oauth ? (0, oauth_1.oauthErrorMessage)(result) : result.message);
+            const scope = (oauth ? 'oauth:' : 'api:') + (await session.getPrimaryMailAccountId());
+            const sameInbox = nodeStaticData.pollInbox === scope || (!oauth && !nodeStaticData.pollInbox);
+            const activationKey = 'atomicMailTriggerStart:' + this.getNode().id;
+            const seed = credentialStaticData[activationKey];
+            const saved = sameInbox &&
+                typeof nodeStaticData.lastPollMs === 'number' &&
+                Number.isFinite(nodeStaticData.lastPollMs)
+                ? nodeStaticData.lastPollMs
+                : undefined;
+            const fingerprint = !manual && saved === undefined ? await (0, session_1.scopeDigest)(scope) : undefined;
+            const initial = fingerprint &&
+                (seed === null || seed === void 0 ? void 0 : seed.scope) === fingerprint &&
+                typeof seed.at === 'number' &&
+                Number.isFinite(seed.at) &&
+                seed.at <= now
+                ? seed.at
+                : undefined;
+            const old = (_a = saved !== null && saved !== void 0 ? saved : initial) !== null && _a !== void 0 ? _a : now;
+            const activatedAt = sameInbox && typeof nodeStaticData.pollStartedMs === 'number'
+                ? nodeStaticData.pollStartedMs
+                : old;
+            const since = Math.max(activatedAt, old - OVERLAP_MS);
+            const seen = new Map();
+            if (sameInbox && Array.isArray(nodeStaticData.pollSeen)) {
+                for (const entry of nodeStaticData.pollSeen) {
+                    if (Array.isArray(entry) &&
+                        typeof entry[0] === 'string' &&
+                        typeof entry[1] === 'number' &&
+                        entry[1] >= since) {
+                        seen.set(entry[0], entry[1]);
+                    }
+                }
             }
-            const emails = extractEmails(result.body);
-            const newLast = emails.reduce((acc, row) => Math.max(acc, receivedMs(row.receivedAt)), lastPollMs);
-            nodeStaticData.lastPollMs = newLast;
-            const fresh = emails
-                .filter((row) => receivedMs(row.receivedAt) > lastPollMs)
-                .map((row) => ({
-                id: row.id,
-                subject: row.subject,
-                from: row.from,
-                preview: row.preview,
-                receivedAt: row.receivedAt,
-            }));
-            if (fresh.length === 0) {
+            const ops = JSON.parse(await (0, index_js_1.readOpsFile)(session.credentialDir, 'list_inbox.json'));
+            const args = ops.methodCalls[0][1];
+            args.limit = manual ? 1 : PAGE_SIZE;
+            if (!manual)
+                args.filter.after = new Date(since).toISOString();
+            const fresh = [];
+            let state;
+            for (let page = 0;; page++) {
+                if (page === MAX_PAGES)
+                    throw new n8n_workflow_1.ApplicationError('Inbox exceeds the poll limit. The cursor was not advanced.');
+                args.position = page * PAGE_SIZE;
+                const result = await (0, jmap_1.executeOpsJson)(session, JSON.stringify(ops));
+                if (!result.ok)
+                    throw new n8n_workflow_1.ApplicationError(oauth ? (0, oauth_1.oauthErrorMessage)(result) : result.message);
+                const { rows, queryState } = readPage(result.body);
+                if (page && state !== queryState)
+                    throw new n8n_workflow_1.ApplicationError('Inbox changed during pagination. The next poll will retry.');
+                state = queryState;
+                if (manual) {
+                    if (rows.length)
+                        fresh.push(rows[0]);
+                    break;
+                }
+                let older = false;
+                for (const row of rows) {
+                    const at = Date.parse(row.receivedAt);
+                    if (at <= activatedAt || at < since) {
+                        older = true;
+                        continue;
+                    }
+                    if (seen.has(row.id))
+                        continue;
+                    seen.set(row.id, at);
+                    fresh.push(row);
+                }
+                if (older || rows.length < PAGE_SIZE)
+                    break;
+            }
+            if (!manual) {
+                if (fingerprint && initial === undefined) {
+                    credentialStaticData[activationKey] = { scope: fingerprint, at: now };
+                }
+                else if (seed !== undefined) {
+                    delete credentialStaticData[activationKey];
+                }
+                nodeStaticData.pollInbox = scope;
+                nodeStaticData.pollStartedMs = activatedAt;
+                nodeStaticData.lastPollMs = Math.max(old, now);
+                nodeStaticData.pollSeen = Array.from(seen).filter(([, at]) => at >= now - OVERLAP_MS);
+            }
+            if (!fresh.length)
                 return null;
-            }
             return [
-                fresh.map((row) => ({
-                    json: row,
+                fresh.map(({ id, subject, from, preview, receivedAt }) => ({
+                    json: { id, subject, from, preview, receivedAt },
                 })),
             ];
         }

@@ -498,10 +498,6 @@ class AtomicMail {
                     const result = unwrapJmapResult(this, itemIndex, await (0, jmap_1.executePreset)(session, attachmentResult.vars
                         ? 'send_mail_blob_attachment.json'
                         : 'send_mail.json', vars), oauth);
-                    const sendError = oauth ? (0, oauth_1.jmapSetErrorMessage)(result.body) : undefined;
-                    if (sendError) {
-                        throw new n8n_workflow_1.NodeOperationError(this.getNode(), sendError, { itemIndex });
-                    }
                     returnData.push({
                         json: {
                             ...(0, session_1.authPassthrough)(itemJson),
@@ -520,10 +516,6 @@ class AtomicMail {
                         MAIL_ID: mailId,
                         BODY: body,
                     }), oauth);
-                    const replyError = oauth ? (0, oauth_1.jmapSetErrorMessage)(result.body) : undefined;
-                    if (replyError) {
-                        throw new n8n_workflow_1.NodeOperationError(this.getNode(), replyError, { itemIndex });
-                    }
                     returnData.push({
                         json: {
                             ...(0, session_1.authPassthrough)(itemJson),

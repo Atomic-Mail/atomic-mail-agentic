@@ -37,7 +37,7 @@ Nodes added before 0.3.38 stay on **API Key** and work as before.
 4. Click **Connect my account**, sign in, and pick or create the inbox on the consent screen.
 5. On the node, pick the **Inbox**. With exactly one inbox on the connection you can leave it empty.
 
-With OAuth2 the node does not offer **Register** (the inbox comes from the consent screen) or attachments on **Send**; use **API Key** for those.
+With **OAuth2**, pick or create your inbox during consent. **Register**, **Ensure Registered** and the **Binary Property** attachment field on **Send** require **API Key** authentication. Switch to **API Key** before using them.
 
 ## Install
 
@@ -121,9 +121,9 @@ After **Register**, read the `_next` hint in the output and set up the inbox che
 
 ## Trigger: New Email {#new-email-trigger}
 
-**Atomic Mail Trigger** polls the inbox on a schedule (default 5 minutes) and emits one item per new message (`id`, `subject`, `from`, `preview`, `receivedAt`).
+**Atomic Mail Trigger** emits one item per new message (`id`, `subject`, `from`, `preview`, `receivedAt`). Set the schedule in n8n’s built-in **Poll Times** on the trigger. New triggers default to **Every Minute**. To keep a five-minute schedule, set that interval explicitly in **Poll Times**.
 
-On first activation, the trigger seeds a watermark so existing mail is not replayed. Only messages with `receivedAt` newer than the watermark fire subsequent runs.
+A manual test previews the newest message, if available, without changing the saved polling position. When you activate the workflow, the trigger skips existing mail. Each scheduled poll checks a five-minute overlap and uses message IDs to avoid duplicates, including when several messages share a timestamp. If a page fails, the next poll retries from the last successful position.
 
 Requires the same authentication as actions: the OAuth2 credential, or with **API Key** a **Register** run, a credential, or the inline key.
 
@@ -147,8 +147,7 @@ A minimal five-node workflow that reads new mail, summarizes it, and replies:
 
 ### Trigger on new mail
 
-**Atomic Mail Trigger**, *New Email*, poll every 5 minutes. Emits one item per
-new message (`id`, `subject`, `from`, `preview`, `receivedAt`).
+Add **Atomic Mail Trigger**. For this example, configure **Poll Times** to poll every five minutes. Each new message produces one item with `id`, `subject`, `from`, `preview` and `receivedAt`.
 
 ### Fetch the body
 
@@ -182,7 +181,9 @@ The trigger seeds a watermark on first activation, so activating it does not rep
 
 ## Multi-account
 
-Set **Account namespace** on every node to the same value when running multiple inboxes in one workflow. Register once per namespace.
+Use a different **Account namespace** for each API-key inbox in a workflow. For example, choose `support` for one inbox and `billing` for another. Use the same namespace on every node that shares an inbox, including its trigger. If you use **Register**, run it once per namespace.
+
+With **OAuth2**, select the inbox on each node. A connection with only one authorized inbox can leave **Inbox** empty.
 
 ## Security
 

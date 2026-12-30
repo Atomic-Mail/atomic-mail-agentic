@@ -74,7 +74,16 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
-/* Documentation. Only Quickstart's "Copy page" includes the invitation. */
+/* Quickstart. Use the existing gap between the registration block and step 3. */
+.quickstart #register-an-inbox + .path-tabs__panel > .am-star-shown {
+  position: relative;
+}
+.quickstart #register-an-inbox + .path-tabs__panel .am-docpage {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 16px);
+  transform: translateY(-50%);
+}
 .vp-doc:has(.quickstart) .page-actions__btn:focus-visible {
   outline: 2px solid var(--vp-c-brand-1);
   outline-offset: 2px;

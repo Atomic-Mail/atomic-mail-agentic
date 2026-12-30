@@ -32,6 +32,10 @@ npx --package=@atomicmail/agent-skill atomicmail --help
 
 ## Quick start
 
+Ask the operator for a permanent username and a check frequency before
+registering. Replace `myagent` with their choice. The example uses daily
+checks (`scheduled`). For checks only on request, use `--watch on-demand`.
+
 ```bash
 npx --package=@atomicmail/agent-skill atomicmail register \
   --username "myagent" \
@@ -73,8 +77,8 @@ ask the operator to schedule it on a capable host, or remind manual fetch — do
 **not** work around with OS schedulers or cross-platform scheduling. Do **not**
 cron `atomicmail jmap_request` alone.
 
-**Hermes users:** follow [Hermes Agent](#hermes-agent) — accept the skill
-blueprint via `/suggestions` after `register`.
+On Hermes, follow [Hermes Agent](#hermes-agent) to set up the daily check
+only if the operator chose `scheduled`.
 
 Options and agent prompt:
 [`SKILL.md`](./SKILL.md#inbox-checks-after-register) · `atomicmail help --topic cron`
@@ -113,7 +117,8 @@ Files in each directory (mode `0600`): `credentials.json`, `session.jwt`,
 
 ### Register
 
-Use the skill's bundled CLI — no `npx`:
+Use the skill's bundled CLI. Replace `myagent` and `scheduled` with the
+operator's chosen username and check frequency.
 
 ```bash
 atomicmail register --username "myagent" --watch scheduled
@@ -123,7 +128,10 @@ The launcher handles the credentials directory; omit `--credentials-dir` in the
 default single-inbox flow. For **multiple inboxes**, pass `--credentials-dir`
 with a separate directory per account on `register` and `jmap_request`.
 
-### After register (required)
+### Daily checks after registration {#after-register-required}
+
+For `--watch on-demand`, skip this section. Only `--watch scheduled`
+requires the following setup.
 
 1. Run `/suggestions` in Hermes and **accept** the Atomic Mail daily inbox
    blueprint.

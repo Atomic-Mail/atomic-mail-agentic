@@ -26,6 +26,8 @@
   <a href="https://github.com/Atomic-Mail/atomic-mail-agentic/issues">Issues</a>
 </p>
 
+<p align="center">Using Atomic Mail in your agent? Star this repo to find it again.</p>
+
 ---
 
 > Accounts are free, with a 100 MB storage quota, custom domain included, and [limits](https://docs.atomicmail.ai/limits) sized for agent workloads.

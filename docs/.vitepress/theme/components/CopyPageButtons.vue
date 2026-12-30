@@ -15,7 +15,9 @@ const busy = ref(false);
 let timer: number | undefined;
 const invite = starInvitation();
 const route = useRoute();
+let stopWatching: (() => void) | undefined;
 function clearFeedback() {
+  stopWatching?.();
   invite.hide();
   copied.value = failed.value = false;
   if (timer !== undefined) window.clearTimeout(timer);
@@ -100,9 +102,46 @@ function openIn(p: { url: string }) {
 
 function onDocClick(e: MouseEvent) {
   if (root.value && !root.value.contains(e.target as Node)) open.value = false;
+  const button = e.target;
+  if (!(button instanceof HTMLButtonElement) || !button.matches(
+    '.quickstart #register-an-inbox + .path-tabs__panel div[class*="language-"] > button.copy',
+  )) return;
+  stopWatching?.();
+  // VitePress owns the copy. Observe its success marker, never the clipboard.
+  // Its legacy fallback inserts a readonly textarea and marks the button
+  // copied even when execCommand returns false. Skip that unverified path.
+  const observer = new MutationObserver(records => {
+    if (records.some(r => Array.from(r.addedNodes).some(
+      n => n instanceof HTMLTextAreaElement && n.readOnly,
+    ))) return stop();
+    if (!records.some(r => r.target === button) || !button.classList.contains("copied")) return;
+    stop();
+    if (!button.isConnected || !button.getClientRects().length) return;
+    starEvent("copy_success", "docs_register");
+    invite.show(button, "docs_register");
+  });
+  const timeout = window.setTimeout(stop, 15000);
+  function stop() {
+    observer.disconnect();
+    window.clearTimeout(timeout);
+    stopWatching = undefined;
+  }
+  stopWatching = stop;
+  observer.observe(button, { attributes: true, attributeFilter: ["class"] });
+  observer.observe(document.body, { childList: true });
 }
-onMounted(() => document.addEventListener("click", onDocClick));
-onBeforeUnmount(() => document.removeEventListener("click", onDocClick));
+function onPathChange() {
+  stopWatching?.();
+  if (document.querySelector(".quickstart .am-invite")) invite.hide();
+}
+onMounted(() => {
+  document.addEventListener("click", onDocClick);
+  window.addEventListener("atomicmail-path", onPathChange);
+});
+onBeforeUnmount(() => {
+  document.removeEventListener("click", onDocClick);
+  window.removeEventListener("atomicmail-path", onPathChange);
+});
 </script>
 
 <template>

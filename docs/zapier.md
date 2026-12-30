@@ -102,7 +102,7 @@ it is not something a Zap does.
 | `403 access_denied` | The selected inbox is not owned by the connected account |
 | `403 insufficient_scope` | Send attempted on a `mail.read`-only connection |
 | `401 invalid_token` | Access token expired, or the grant was revoked from the dashboard |
-| Connection stops working after a while | A refresh token was reused. Rotation invalidates the old one, and reuse revokes the grant — reconnect |
+| `invalid_grant` during refresh | The saved token may be stale, expired or revoked. If the connection cannot [refresh](/oauth#refresh), reconnect it in Zapier. |
 | The Zap says success but no mail arrived | A JMAP `notCreated` was ignored. Set failures arrive inside an HTTP `200` |
 
 ## Related

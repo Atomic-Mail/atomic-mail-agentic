@@ -138,6 +138,13 @@ on From: the address is always the inbox's, so a name with `@`, `<` or `>` is
 refused. `reply_to` is where replies should go when not this inbox, never a
 recipient's own address (outbound spam filtering blocks that).
 
+`read_message` returns the incoming `Reply-To` addresses in `replyTo`, or
+`null` if the header is absent. To reply in the same thread, pass the
+original `message_id` to `reply_to_message`.
+
+If a send reports that a mailbox previously failed with `5.1.1`, stop the
+retry loop and [check the recipient](/limits#when-a-mailbox-does-not-exist).
+
 `search_messages` is backed by a real full-text index, so `text`, `subject`, and
 `body` filters return matches rather than erroring.
 

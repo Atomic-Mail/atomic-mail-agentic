@@ -2,6 +2,7 @@
 import { onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useRoute } from "vitepress";
 import { starEvent, starInvitation } from "../starInvite.js";
+import { trackCopies } from "../copyAnalytics.js";
 import "../starInvite.css";
 
 /**
@@ -14,6 +15,7 @@ const failed = ref(false);
 const busy = ref(false);
 let timer: number | undefined;
 const invite = starInvitation();
+let analytics: ReturnType<typeof trackCopies> | undefined;
 const route = useRoute();
 let stopWatching: (() => void) | undefined;
 function clearFeedback() {
@@ -52,16 +54,23 @@ async function copyPage(e: MouseEvent) {
   if (busy.value) return;
   const url = markdownUrl();
   busy.value = true;
+  const tracking = analytics;
+  tracking?.attempt();
+  let unsupported = false;
   clearFeedback();
   try {
     const text = await markdownText();
     if (!trigger.isConnected || url !== markdownUrl()) return;
-    await navigator.clipboard.writeText(text);
+    const clipboard = navigator.clipboard;
+    unsupported = !clipboard?.writeText;
+    await clipboard.writeText(text);
     if (!trigger.isConnected || url !== markdownUrl()) return;
     copied.value = true;
+    tracking?.result("success");
   } catch {
     if (!trigger.isConnected || url !== markdownUrl()) return;
     failed.value = true;
+    tracking?.result(unsupported ? "unsupported" : "failed");
     return;
   } finally {
     busy.value = false;
@@ -135,10 +144,13 @@ function onPathChange() {
   if (document.querySelector(".quickstart .am-invite")) invite.hide();
 }
 onMounted(() => {
+  const doc = root.value?.closest(".vp-doc");
+  if (doc) analytics = trackCopies(doc);
   document.addEventListener("click", onDocClick);
   window.addEventListener("atomicmail-path", onPathChange);
 });
 onBeforeUnmount(() => {
+  analytics?.stop();
   document.removeEventListener("click", onDocClick);
   window.removeEventListener("atomicmail-path", onPathChange);
 });

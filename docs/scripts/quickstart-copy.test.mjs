@@ -262,3 +262,99 @@ test('a copy near the bottom edge keeps the link visible and clear of the code',
     await checkLifetime(365)
   }
 })
+
+const copyEvents = page => page.evaluate(() => window.dataLayer
+  .filter(x => x[0] === 'event' && x[1].startsWith('copy_'))
+  .map(x => [x[1], x[2]]))
+const copyEvent = (name, kind, slot, status) => ['copy_' + name, {
+  copy_surface: 'docs', copy_kind: kind, copy_slot: String(slot),
+  copy_version: 'copy_v1', ...(status ? { copy_status: status } : {})
+}]
+
+test('analytics count page and code on installation, with no prompt or copy contents', async t => {
+  const { page, checkLifetime } = await setup(t)
+  await page.goto(base + 'skill-install')
+  await page.locator(pageCopy).click()
+  await page.waitForFunction(() => window.writes.length === 1)
+  await page.evaluate(() => { window.deny = true })
+  await page.locator(pageCopy).click()
+  await page.getByText('Try again', { exact: true }).waitFor()
+  await page.locator('.vp-doc button.copy:visible').first().click()
+  await page.waitForFunction(() => window.fallbacks === 1)
+  await page.evaluate(() => { window.deny = false })
+  await page.locator('.vp-doc button.copy:visible').first().click()
+  await page.waitForFunction(() => window.writes.length === 2)
+  assert.deepEqual((await copyEvents(page)).filter(([n]) => n !== 'copy_visible'), [
+    copyEvent('attempt', 'page', 'page'), copyEvent('result', 'page', 'page', 'success'),
+    copyEvent('attempt', 'page', 'page'), copyEvent('result', 'page', 'page', 'failed'),
+    copyEvent('attempt', 'code', 1), copyEvent('result', 'code', 1, 'unconfirmed'),
+    copyEvent('attempt', 'code', 1), copyEvent('result', 'code', 1, 'success')
+  ])
+  assert.deepEqual(await events(page), [])
+  await checkLifetime(0)
+})
+
+test('views require a second in a visible tab and do not duplicate on path or SPA changes', async t => {
+  const { page } = await setup(t)
+  const button = page.locator(registerCopy)
+  const center = () => button.evaluate(b => b.scrollIntoView({ block: 'center', behavior: 'instant' }))
+  const registrationViews = async () => (await copyEvents(page)).filter(([n, params]) =>
+    n === 'copy_visible' && params.copy_kind === 'register')
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'hidden' })
+    document.dispatchEvent(new Event('visibilitychange'))
+  })
+  await center()
+  await page.waitForTimeout(1150)
+  assert.deepEqual(await registrationViews(), [])
+  await page.evaluate(() => {
+    delete document.visibilityState
+    document.dispatchEvent(new Event('visibilitychange'))
+  })
+  await page.waitForTimeout(400)
+  assert.deepEqual(await registrationViews(), [])
+  await page.waitForTimeout(800)
+  await button.click()
+  await page.locator(invitation).waitFor()
+  await page.getByRole('tab', { name: 'MCP' }).click()
+  await center()
+  await page.waitForTimeout(1150)
+  await page.getByRole('tab', { name: 'AgentSkill' }).click()
+  await center()
+  await page.waitForTimeout(1150)
+  assert.deepEqual(await registrationViews(), [
+    copyEvent('visible', 'register', 4), copyEvent('visible', 'register', 5)
+  ])
+  await page.locator('a[href="/getting-started"]:visible').first().click()
+  await page.waitForURL(base + 'getting-started')
+  await page.locator('.quickstart').waitFor({ state: 'detached' })
+  await page.locator('.vp-doc button.copy:visible').first().click()
+  await page.waitForFunction(() => window.writes.length === 2)
+  assert.deepEqual((await copyEvents(page)).filter(([n]) => n !== 'copy_visible'), [
+    copyEvent('attempt', 'register', 4), copyEvent('result', 'register', 4, 'success'),
+    copyEvent('attempt', 'code', 1), copyEvent('result', 'code', 1, 'success')
+  ])
+})
+
+test('copy keeps working when the analytics script throws', async t => {
+  const { page } = await setup(t)
+  await page.evaluate(() => { window.gtag = () => { throw new Error('blocked') } })
+  await page.locator(registerCopy).click()
+  await page.locator(invitation).waitFor()
+  await page.locator(pageCopy).click()
+  await page.waitForFunction(() => window.writes.length === 2)
+})
+
+test('missing Clipboard API never counts as confirmed, even if the native UI reports copied', async t => {
+  const { page, checkLifetime } = await setup(t)
+  await page.evaluate(() => { navigator.clipboard.writeText = undefined })
+  await page.locator(pageCopy).click()
+  await page.getByText('Try again', { exact: true }).waitFor()
+  await page.locator(registerCopy).click()
+  await page.locator(registerCopy + '.copied').waitFor()
+  assert.deepEqual((await copyEvents(page)).filter(([n]) => n !== 'copy_visible'), [
+    copyEvent('attempt', 'page', 'page'), copyEvent('result', 'page', 'page', 'unsupported'),
+    copyEvent('attempt', 'register', 4), copyEvent('result', 'register', 4, 'unconfirmed')
+  ])
+  await checkLifetime(0)
+})

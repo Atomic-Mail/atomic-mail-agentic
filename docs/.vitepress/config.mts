@@ -2,7 +2,8 @@ import { defineConfig } from "vitepress";
 import llmstxt from "vitepress-plugin-llms";
 import { copyOrDownloadAsMarkdownButtons } from "vitepress-plugin-llms";
 import type { ShikiTransformer } from "shiki";
-import { copyFileSync, existsSync } from "node:fs";
+import { copyFileSync, existsSync, writeFileSync } from "node:fs";
+import releases from "../changelog/[version].paths";
 import { join } from "node:path";
 
 type HastNode = { type: string; value?: string; tagName?: string; properties?: Record<string, unknown>; children?: HastNode[] };
@@ -139,11 +140,20 @@ export default defineConfig({
   },
 
   // The llms plugin folds the homepage into llms.txt and does not emit an
-  // /index.md, so agents that GET docs.atomicmail.ai/index.md would 404 (every
-  // other page already serves its .md). Serve the clean docs index there too.
+  // /index.md. Serve the clean docs index there too.
   buildEnd(siteConfig) {
     const idx = join(siteConfig.outDir, "llms.txt");
     if (existsSync(idx)) copyFileSync(idx, join(siteConfig.outDir, "index.md"));
+
+    // The plugin skips dynamic releases. Copy page and Download .md need
+    // the same version, date and notes as the rendered release.
+    for (const { params: { version, date }, content } of releases.paths()) {
+      if (!/^v[0-9]+(?:\.[0-9]+){2}$/.test(version)) continue;
+      const base = join(siteConfig.outDir, "changelog", version);
+      if (existsSync(base + ".html")) {
+        writeFileSync(base + ".md", "# " + version + "\n\nReleased " + date + "\n\n" + content + "\n");
+      }
+    }
   },
 
   vite: {

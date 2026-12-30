@@ -26,7 +26,6 @@ import {
 } from '../../lib/jmap';
 import {
 	createOAuthSession,
-	jmapSetErrorMessage,
 	oauthErrorMessage,
 	oauthInboxOptions,
 } from '../../lib/oauth';
@@ -34,7 +33,6 @@ import {
 	authPassthrough,
 	credentialsFromData,
 	hasStoredCredentials,
-	loadStoredInbox,
 	resolveSessionForExecute,
 } from '../../lib/session';
 import { normalizeAccountId, optionalTrimmedString, requiredString } from '../../lib/props';
@@ -476,7 +474,6 @@ export class AtomicMail implements INodeType {
 
 				if (resource === 'account' && operation === 'ensureRegistered') {
 					if (await hasStoredCredentials(staticData, accountId)) {
-						const storedInbox = await loadStoredInbox(staticData, accountId);
 						const session = await resolveSessionForExecute(
 							staticData,
 							accountId,
@@ -484,6 +481,7 @@ export class AtomicMail implements INodeType {
 							inlineApiKey,
 							false,
 							itemJson,
+							this.getWorkflow?.().id,
 						);
 						const accountIdResolved = await session.getPrimaryMailAccountId();
 						returnData.push({
@@ -491,7 +489,7 @@ export class AtomicMail implements INodeType {
 								...authPassthrough(itemJson),
 								skipped: true,
 								idempotent: true,
-								inbox: storedInbox ?? session.currentInboxId ?? '',
+								inbox: session.currentInboxId ?? '',
 								accountId: accountIdResolved,
 							},
 							pairedItem: { item: itemIndex },
@@ -516,6 +514,7 @@ export class AtomicMail implements INodeType {
 						inlineApiKey,
 						false,
 						itemJson,
+						this.getWorkflow?.().id,
 					);
 					// n8n saves workflow static data only for production executions, so a key
 					// created in a manual test run could never be read again.
@@ -549,6 +548,7 @@ export class AtomicMail implements INodeType {
 							inlineApiKey,
 							true,
 							itemJson,
+							this.getWorkflow?.().id,
 						);
 
 				if (resource === 'inbox' && operation === 'list') {
@@ -613,10 +613,6 @@ export class AtomicMail implements INodeType {
 						),
 						oauth,
 					);
-					const sendError = oauth ? jmapSetErrorMessage(result.body) : undefined;
-					if (sendError) {
-						throw new NodeOperationError(this.getNode(), sendError, { itemIndex });
-					}
 					returnData.push({
 						json: {
 							...authPassthrough(itemJson),
@@ -641,10 +637,6 @@ export class AtomicMail implements INodeType {
 						}),
 						oauth,
 					);
-					const replyError = oauth ? jmapSetErrorMessage(result.body) : undefined;
-					if (replyError) {
-						throw new NodeOperationError(this.getNode(), replyError, { itemIndex });
-					}
 					returnData.push({
 						json: {
 							...authPassthrough(itemJson),

@@ -33,6 +33,19 @@ When a limit is reached:
 - **Sending too fast** — the API answers HTTP 429 with a `Retry-After`
   header. Wait that many seconds and try again.
 
+### When a mailbox does not exist
+
+If a recipient previously bounced with `5.1.1` (mailbox not found), another
+send from the same inbox to that address may be paused for up to 24 hours
+after the failure. Temporary delivery errors and policy rejections do not
+trigger this pause.
+
+Check `EmailSubmission/set` for `notCreated` even on HTTP 200. If an
+`invalidRecipients` error reports a previous `5.1.1`, **stop automatic
+retries**. The error identifies the recipient by position, starting at 1.
+The entire submission was refused before it used your recipient quota.
+Verify and correct the address or remove it before sending again.
+
 ## Files and storage
 
 | | Limit |

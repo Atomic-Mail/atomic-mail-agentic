@@ -26,7 +26,7 @@
         "resource": "email",
         "operation": "send",
         "accountId": "default",
-        "to": "alex.v@atomicmail.cc",
+        "to": "recipient@example.invalid",
         "subject": "Hello from n8n!",
         "body": "How are you"
       },

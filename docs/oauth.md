@@ -76,9 +76,9 @@ see that, your client is treating it as a token endpoint.
 - **`authorization_code` + PKCE `S256`.** PKCE is mandatory and cannot be
   downgraded: `code_challenge` is required, and `code_challenge_method` must be
   the literal string `S256`. `plain` is rejected.
-- **`refresh_token` with rotation.** Every refresh returns a new refresh token
-  and invalidates the old one. Presenting a superseded refresh token revokes the
-  whole grant (reuse detection).
+- **`refresh_token` with rotation.** Store the replacement token after each
+  successful refresh. Send only one [refresh request](#refresh) at a time
+  per connection.
 - **Public clients are supported.** `token_endpoint_auth_methods_supported`
   includes `"none"`, so a client with no secret is first-class. Integration
   platforms whose connectors run in a browser-reachable context should register
@@ -192,14 +192,24 @@ curl -X POST https://auth.atomicmail.ai/oauth/token \
   -d client_id=<your client_id>
 ```
 
-Store the new `refresh_token` from every response. The old one is dead the
-moment the new one is issued.
+**Share one refresh across workers.** If two jobs need an access token for the
+same connection, have one job refresh it. Save the returned `refresh_token`
+before releasing the lock. Other jobs should read the updated credentials.
+
+If a response is lost, the hosted service can return the same replacement
+refresh token when you retry with the immediately preceding token within
+60 seconds of rotation. This works only while that replacement is still
+current. Never schedule retries with an older token. Reusing a recognized
+retired token outside this window can revoke the connection.
+
+On `invalid_grant`, stop retrying the rejected token. Check whether another
+worker saved newer credentials. If there is no usable token, ask the user to
+authorize the connection again.
 
 **Lifetimes.** Access tokens live 900 seconds (`expires_in` in the token
 response). Refresh tokens live 90 days, and the window slides: each rotation
-issues one good for another 90 days from that moment. A connection used
-regularly therefore never expires; one left idle for 90 days must be
-re-authorized.
+issues one good for another 90 days from that moment. After 90 days without a refresh, the user must authorize
+the connection again.
 
 ### Revoke
 
@@ -349,7 +359,7 @@ Read `error_description` for the human-readable reason. Common cases:
 | --- | --- | --- |
 | 400 | `invalid_request` | Missing `resource`/`state`/`code_challenge`, or `code_challenge_method` ≠ `S256` |
 | 400 | `invalid_client` | Unknown or disabled `client_id` |
-| 400 | `invalid_grant` | Code reused, expired, or `redirect_uri` mismatch |
+| 400 | `invalid_grant` | Code reused, expired, or `redirect_uri` mismatch. For a [refresh](#refresh), the token may be stale, expired or revoked. |
 | 400 | `invalid_scope` | Requested scope exceeds what the client is allowed |
 | 400 | *(agent error shape)* | `X-Atomic-Account-Id` missing or not a UUID |
 | 401 | `invalid_token` | Expired access token, or the grant was revoked |

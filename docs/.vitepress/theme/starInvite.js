@@ -61,11 +61,13 @@ export function starInvitation() {
       document.removeEventListener('keydown', onKey)
       document.removeEventListener('visibilitychange', check)
       window.removeEventListener('pagehide', dispose)
+      window.removeEventListener('resize', placeRegister)
       const restore = node.contains(document.activeElement)
       node.remove()
       if (restore && trigger.isConnected) trigger.focus({ preventScroll: true })
     }
     function record() {
+      if (active !== dispose) return false
       if (viewed) return true
       if (seen() || !remember(viewedLifetime)) { dispose(); return false }
       viewed = true
@@ -112,10 +114,28 @@ export function starInvitation() {
     node.addEventListener('pointerleave', resume)
     node.addEventListener('focusin', () => clearTimeout(timer))
     node.addEventListener('focusout', resume)
-    const container = toolbar || trigger.closest('.page-actions')
+    const container = placement === 'docs_register'
+      ? trigger.closest('.quickstart .path-tabs__panel > div')
+      : toolbar || trigger.closest('.page-actions')
+    function placeRegister() {
+      // When Copy is near the bottom edge, use the space alongside the step
+      // title (or just above it on narrow screens). Never cover a code line.
+      const box = container.getBoundingClientRect()
+      if (box.bottom + 36 <= window.innerHeight) {
+        node.style.top = ''
+        return
+      }
+      const title = container.parentElement.previousElementSibling.getBoundingClientRect()
+      const center = title.top + (title.width >= 420 ? title.height / 2 : -16)
+      node.style.top = (center - box.top) + 'px'
+    }
     container?.append(node)
     if (!node.isConnected) return
     container.classList.add('am-star-shown')
+    if (placement === 'docs_register') {
+      placeRegister()
+      window.addEventListener('resize', placeRegister)
+    }
     active = dispose
     document.addEventListener('keydown', onKey)
     document.addEventListener('visibilitychange', check)

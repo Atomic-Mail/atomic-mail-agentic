@@ -26,7 +26,7 @@
   <a href="https://github.com/Atomic-Mail/atomic-mail-agentic/issues">Issues</a>
 </p>
 
-<p align="center">Using Atomic Mail in your agent? Star this repo to find it again.</p>
+<p align="center">⭐ Star us on GitHub to support the project.</p>
 
 ---
 

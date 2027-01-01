@@ -1,0 +1,21 @@
+{
+  "name": "atomic-mail",
+  "version": "1.0.0",
+  "description": "Search an Atomic Mail email inbox for AI agents, summarize bug reports and draft replies in Gemini CLI without sending mail.",
+  "mcpServers": {
+    "atomic-mail": {
+      "command": "npx",
+      "timeout": 60000,
+      "args": [
+        "-y",
+        "@atomicmail/mcp@0.3.37"
+      ],
+      "includeTools": [
+        "list_agents",
+        "read_inbox",
+        "search_messages",
+        "read_message"
+      ]
+    }
+  }
+}

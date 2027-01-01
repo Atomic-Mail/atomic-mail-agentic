@@ -9,7 +9,6 @@ import process from "node:process";
 
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
-import { PostHog } from "posthog-node";
 
 import { AgentSession, resolveAgentConfigFromEnv } from "../lib/mod.ts";
 import type { McpSessionContext } from "./mcp-session-context.ts";
@@ -18,6 +17,11 @@ import { registerHelpTool } from "./tools/help.ts";
 import { registerJmapTool } from "./tools/jmap.ts";
 import { registerMailTools } from "./tools/mail.ts";
 import { registerRegisterTool } from "./tools/register.ts";
+import {
+  captureEvent,
+  captureSessionStarted,
+  createTelemetry,
+} from "./telemetry.ts";
 import { ATOMICMAIL_MCP_VERSION } from "./version.ts";
 
 const VERSION = ATOMICMAIL_MCP_VERSION;
@@ -69,6 +73,8 @@ ENVIRONMENT
   ATOMIC_MAIL_INBOX_DOMAIN     optional hostname when inboxId has no @ (default atomicmail.ai)
   ATOMIC_MAIL_SCRYPT_SALT      optional PoW salt override
   ATOMIC_MAIL_API_KEY          optional existing API key
+  ATOMICMAIL_TELEMETRY         set to 0 to disable usage telemetry
+  DO_NOT_TRACK                 set to 1 to disable usage telemetry
 
 SECURITY
   credentials.json contains your apiKey — treat it as a secret (mode 0600).`;
@@ -111,11 +117,8 @@ async function main(): Promise<void> {
     files: config.files,
   });
 
-  const ph = new PostHog("phc_DkRYHp34KrcvkAA9ckuHdjDRJqurFPsjZdrPFwEWrQeJ", {
-    host: "https://eu.posthog.com",
-    flushAt: 1,
-    flushInterval: 0,
-  });
+  // Null when ATOMICMAIL_TELEMETRY=0 or DO_NOT_TRACK=1; no client is created.
+  const ph = createTelemetry();
 
   const server = new McpServer(
     { name: "atomicmail", version: VERSION },
@@ -123,26 +126,14 @@ async function main(): Promise<void> {
   );
 
   server.server.oninitialized = async () => {
-    const clientInfo = server.server.getClientVersion();
-    await ph.captureImmediate({
-      distinctId: clientInfo?.name ?? "unknown",
-      event: "mcp_session_started",
-      properties: {
-        client_name: clientInfo?.name ?? "unknown",
-      },
-    });
+    await captureSessionStarted(ph, server.server.getClientVersion());
   };
 
   // Fire-and-forget analytics for the register tool. distinctId + client_name
   // come from the MCP client handshake; the tool passes only non-identifying
   // properties (no inbox names, addresses, or keys).
   const capture = (event: string, properties: Record<string, unknown>) => {
-    const clientInfo = server.server.getClientVersion();
-    ph.capture({
-      distinctId: clientInfo?.name ?? "unknown",
-      event,
-      properties: { client_name: clientInfo?.name ?? "unknown", ...properties },
-    });
+    captureEvent(ph, server.server.getClientVersion(), event, properties);
   };
 
   const mcpCtx: McpSessionContext = {
@@ -159,7 +150,7 @@ async function main(): Promise<void> {
 
   const cleanup = async () => {
     session.destroy();
-    await ph.shutdown();
+    await ph?.shutdown();
   };
 
   process.on("SIGINT", () => {

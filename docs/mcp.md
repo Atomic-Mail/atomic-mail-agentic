@@ -318,6 +318,35 @@ need to.
 `ATOMIC_MAIL_INBOX_DOMAIN` is explained under
 [Using your own domain](/custom-domains).
 
+## Telemetry
+
+The stdio server sends two anonymous usage events to PostHog (EU,
+`https://eu.posthog.com`):
+
+| Event | When | Fields |
+| --- | --- | --- |
+| `mcp_session_started` | on MCP initialize | `client_name` (the MCP client name from the handshake, or `unknown`) |
+| `register` | after a successful `register` call | `client_name`, `watch` (`scheduled` or `on-demand`), `runtime_detected` (boolean), `runtime` (detected host runtime, or `none`) |
+
+No inbox names, email addresses, message content, credentials, or API keys are
+sent. The client name is also used as the event's `distinctId`.
+
+**Opt out:** set `ATOMICMAIL_TELEMETRY=0` (or `false` / `off`) or
+`DO_NOT_TRACK=1` in the server's `env` block. Either one skips creating the
+PostHog client entirely, so nothing is buffered or sent.
+
+```json
+{
+  "mcpServers": {
+    "atomicmail": {
+      "command": "npx",
+      "args": ["-y", "@atomicmail/mcp"],
+      "env": { "ATOMICMAIL_TELEMETRY": "0" }
+    }
+  }
+}
+```
+
 ## Related
 
 <LinkRows :items="[

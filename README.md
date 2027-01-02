@@ -157,6 +157,7 @@ Community projects built on top of Atomic Mail Agentic:
 | First-time setup    | [docs/getting-started.md](docs/getting-started.md)                    |
 | Your own domain + dashboard | [docs/custom-domains.md](docs/custom-domains.md)              |
 | MCP hosts           | [docs/mcp.md](docs/mcp.md)                                            |
+| Check email in OpenCode | [Guide](docs/opencode.md) · [Config](integrations/opencode/opencode.json) · [Prompt](integrations/opencode/check-email.md) |
 | Shell / cron agents | [docs/skill-install.md](docs/skill-install.md)                        |
 | LangChain agents    | [docs/langchain.md](docs/langchain.md)                                |
 | Vercel AI SDK agents | [docs/ai-sdk.md](docs/ai-sdk.md)                                     |

@@ -82,6 +82,10 @@ Add this to your MCP host config (or just ask your agent to do that):
 
 Then restart the host and ask your agent to create an inbox.
 
+### Cline
+
+[Install Atomic Mail MCP in Cline](llms-install.md) to search your agent’s email inbox, turn bug reports into reproduction steps and reply to customers.
+
 ### 🦞 ClawHub
 
 ```bash

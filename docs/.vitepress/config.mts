@@ -253,6 +253,7 @@ export default defineConfig({
           { text: "LangChain", link: "/langchain" },
           { text: "Microsoft Agent Framework", link: "/microsoft-agent-framework" },
           { text: "Vercel AI SDK", link: "/ai-sdk" },
+          { text: "VS Code + GitHub Copilot", link: "/vscode" },
           { text: "Pydantic AI", link: "/pydantic-ai" },
           { text: "Agentic core (npm)", link: "/core" },
         ],

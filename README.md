@@ -160,6 +160,7 @@ Community projects built on top of Atomic Mail Agentic:
 | Shell / cron agents | [docs/skill-install.md](docs/skill-install.md)                        |
 | LangChain agents    | [docs/langchain.md](docs/langchain.md)                                |
 | Vercel AI SDK agents | [docs/ai-sdk.md](docs/ai-sdk.md)                                     |
+| Search email in VS Code with Copilot | [Guide](docs/vscode.md) · [Config](integrations/vscode/mcp.json) · [Prompt](integrations/vscode/find-email.prompt.md) |
 | Playwright email tests | [Playwright inbox fixture](integrations/playwright/README.md)       |
 | Agent runbook       | [docs/SKILL.md](docs/SKILL.md)                                        |
 | Raw auth + JMAP     | [docs/rest-auth.md](docs/rest-auth.md) · [docs/jmap.md](docs/jmap.md) |

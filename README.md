@@ -46,6 +46,10 @@ This repository ships the client integrations: [MCP](https://modelcontextprotoco
 
 ## 🚀 Quick Install
 
+### Google Antigravity
+
+[Connect Atomic Mail to Google Antigravity](integrations/antigravity/) to search email, draft replies and schedule meetings with a hosted MCP server and OAuth.
+
 ### 💬 Ready Prompt (any agent)
 
 ```txt

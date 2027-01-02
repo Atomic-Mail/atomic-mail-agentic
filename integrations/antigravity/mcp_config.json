@@ -1,0 +1,7 @@
+{
+  "mcpServers": {
+    "inbox": {
+      "serverUrl": "https://mcp.atomicmail.ai/mcp"
+    }
+  }
+}

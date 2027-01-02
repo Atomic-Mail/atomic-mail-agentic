@@ -1,0 +1,16 @@
+{
+  "name": "atomicmail",
+  "version": "1.0.0",
+  "description": "Check delivery of test emails from Kimi Code with a read-only inbox command.",
+  "homepage": "https://docs.atomicmail.ai/mcp-remote",
+  "license": "MIT",
+  "commands": "./commands/",
+  "mcpServers": {
+    "atomicmail": {
+      "transport": "http",
+      "url": "https://mcp.atomicmail.ai/mcp",
+      "auth": "oauth",
+      "enabledTools": ["read_inbox"]
+    }
+  }
+}
